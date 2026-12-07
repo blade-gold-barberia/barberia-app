@@ -1,0 +1,388 @@
+const firebaseConfig = {
+  apiKey: "TU_API_KEY",
+  authDomain: "barberia-app-cce2e.firebaseapp.com",
+  projectId: "barberia-app-cce2e",
+  storageBucket: "barberia-app-cce2e.firebasestorage.app",
+  messagingSenderId: "369498800337",
+  appId: "1:369498800337:web:5110b632037f6fd35685f0"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+// ================= ESTADO Y DATOS INICIALES =================
+const ADMIN_EMAIL = "admin@barberia.com";
+const ADMIN_PASS = "admin123";
+
+// Bloques de 40 minutos dentro del horario laboral (09:00-13:00 y 15:00-20:00)
+const MORNING_SLOTS = ["09:00", "09:40", "10:20", "11:00", "11:40", "12:20"];
+const AFTERNOON_SLOTS = ["15:00", "15:40", "16:20", "17:00", "17:40", "18:20", "19:00", "19:40"];
+
+let currentUser = JSON.parse(localStorage.getItem("barber_current_user")) || null;
+let usersDB = JSON.parse(localStorage.getItem("barber_users")) || [];
+let bookingsDB = JSON.parse(localStorage.getItem("barber_bookings")) || [];
+
+// Estado temporal de reserva
+let draftBooking = {
+  service: null,
+  price: 0,
+  notes: "",
+  barber: "Mateo (Master)",
+  date: "",
+  time: ""
+};
+
+// ================= UTILIDADES DE PANTALLAS =================
+function showScreen(screenId) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById(screenId).classList.add("active");
+  window.scrollTo(0, 0);
+}
+
+function saveDB() {
+  localStorage.setItem("barber_users", JSON.stringify(usersDB));
+  localStorage.setItem("barber_bookings", JSON.stringify(bookingsDB));
+  localStorage.setItem("barber_current_user", JSON.stringify(currentUser));
+}
+
+// ================= 1. LÓGICA DE LOGIN Y REGISTRO =================
+const formLogin = document.getElementById("form-login");
+const formRegister = document.getElementById("form-register");
+
+document.getElementById("to-register").addEventListener("click", () => {
+  formLogin.classList.add("hidden");
+  formRegister.classList.remove("hidden");
+});
+
+document.getElementById("to-login").addEventListener("click", () => {
+  formRegister.classList.add("hidden");
+  formLogin.classList.remove("hidden");
+});
+
+// Registro de nuevo cliente
+formRegister.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = document.getElementById("reg-name").value.trim();
+  const phone = document.getElementById("reg-phone").value.trim();
+  const email = document.getElementById("reg-email").value.trim().toLowerCase();
+  const pass = document.getElementById("reg-pass").value;
+
+  if (usersDB.some(u => u.email === email)) {
+    alert("Este correo ya está registrado. Iniciá sesión.");
+    return;
+  }
+
+  const newUser = { name, phone, email, pass, role: "client" };
+  usersDB.push(newUser);
+  currentUser = newUser;
+  saveDB();
+  initClientHome();
+});
+
+// Inicio de sesión
+formLogin.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const email = document.getElementById("login-email").value.trim().toLowerCase();
+  const pass = document.getElementById("login-pass").value;
+
+  // Verificar si es el Administrador (Barbero)
+  if (email === ADMIN_EMAIL && pass === ADMIN_PASS) {
+    currentUser = { name: "Barbero Admin", email, role: "admin" };
+    saveDB();
+    initAdminPanel();
+    return;
+  }
+
+  const found = usersDB.find(u => u.email === email && u.pass === pass);
+  if (!found) {
+    alert("Correo o contraseña incorrectos. Si sos nuevo, registrate abajo.");
+    return;
+  }
+
+  currentUser = found;
+  saveDB();
+  initClientHome();
+});
+
+function logout() {
+  currentUser = null;
+  localStorage.removeItem("barber_current_user");
+  showScreen("screen-auth");
+}
+
+document.getElementById("btn-logout-client").addEventListener("click", logout);
+document.getElementById("btn-logout-admin").addEventListener("click", logout);
+
+// ================= 2. MENÚ PRINCIPAL (SERVICIOS) =================
+function initClientHome() {
+  document.getElementById("user-display-name").textContent = currentUser.name.split(" ")[0];
+  
+  // Resetear selección
+  document.querySelectorAll(".service-card").forEach(c => c.classList.remove("selected"));
+  document.getElementById("btn-next-to-booking").classList.add("hidden");
+  document.getElementById("cut-details").value = "";
+  draftBooking.service = null;
+
+  showScreen("screen-services");
+}
+
+document.querySelectorAll(".service-card").forEach(card => {
+  card.addEventListener("click", () => {
+    document.querySelectorAll(".service-card").forEach(c => c.classList.remove("selected"));
+    card.classList.add("selected");
+
+    draftBooking.service = card.dataset.service;
+    draftBooking.price = parseInt(card.dataset.price);
+
+    // Mostrar botón flotante Siguiente
+    document.getElementById("btn-next-to-booking").classList.remove("hidden");
+  });
+});
+
+document.getElementById("btn-next-to-booking").addEventListener("click", () => {
+  draftBooking.notes = document.getElementById("cut-details").value.trim();
+  
+  document.getElementById("booking-summary-service").textContent = draftBooking.service;
+  document.getElementById("booking-summary-price").textContent = `$${draftBooking.price.toLocaleString("es-AR")}`;
+
+  // Configurar fecha mínima = hoy
+  const today = new Date().toISOString().split("T")[0];
+  const dateInput = document.getElementById("booking-date");
+  dateInput.min = today;
+  if (!dateInput.value) dateInput.value = today;
+  draftBooking.date = dateInput.value;
+
+  renderTimeSlots();
+  showScreen("screen-booking");
+});
+
+document.getElementById("btn-go-my-turns").addEventListener("click", () => {
+  renderMyTurns();
+  showScreen("screen-my-turns");
+});
+
+// ================= 3. RESERVA DE TURNOS =================
+document.getElementById("btn-back-to-services").addEventListener("click", () => {
+  showScreen("screen-services");
+});
+
+// Selección de barbero
+document.querySelectorAll(".barber-chip").forEach(chip => {
+  chip.addEventListener("click", () => {
+    document.querySelectorAll(".barber-chip").forEach(c => c.classList.remove("selected"));
+    chip.classList.add("selected");
+    draftBooking.barber = chip.dataset.barber;
+    draftBooking.time = "";
+    document.getElementById("btn-confirm-booking").disabled = true;
+    renderTimeSlots();
+  });
+});
+
+// Cambio de fecha
+document.getElementById("booking-date").addEventListener("change", (e) => {
+  draftBooking.date = e.target.value;
+  draftBooking.time = "";
+  document.getElementById("btn-confirm-booking").disabled = true;
+  renderTimeSlots();
+});
+
+// Renderizar horarios bloqueando los ya reservados
+function renderTimeSlots() {
+  const morningContainer = document.getElementById("morning-slots");
+  const afternoonContainer = document.getElementById("afternoon-slots");
+  morningContainer.innerHTML = "";
+  afternoonContainer.innerHTML = "";
+
+  const createSlotButton = (time) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "slot-btn";
+    btn.textContent = time;
+
+    // Verificar si ya está ocupado para ese barbero y esa fecha
+    const isOccupied = bookingsDB.some(b => 
+      b.barber === draftBooking.barber && 
+      b.date === draftBooking.date && 
+      b.time === time
+    );
+
+    if (isOccupied) {
+      btn.classList.add("occupied");
+      btn.disabled = true;
+      btn.title = "Horario ocupado";
+    } else {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".slot-btn").forEach(b => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        draftBooking.time = time;
+        document.getElementById("btn-confirm-booking").disabled = false;
+      });
+    }
+    return btn;
+  };
+
+  MORNING_SLOTS.forEach(t => morningContainer.appendChild(createSlotButton(t)));
+  AFTERNOON_SLOTS.forEach(t => afternoonContainer.appendChild(createSlotButton(t)));
+}
+
+// Confirmar turno y pasar a Mis Turnos
+document.getElementById("btn-confirm-booking").addEventListener("click", () => {
+  const newBooking = {
+    id: Date.now(),
+    clientName: currentUser.name,
+    clientEmail: currentUser.email,
+    clientPhone: currentUser.phone,
+    service: draftBooking.service,
+    price: draftBooking.price,
+    notes: draftBooking.notes || "Sin especificaciones extra",
+    barber: draftBooking.barber,
+    date: draftBooking.date,
+    time: draftBooking.time
+  };
+db.collection("bookings").add(newBooking)
+    .then(() => {
+      showScreen("screen-my-turns");
+    })
+    .catch((error) => {
+      console.error("Error al guardar el turno:", error);
+      alert("No se pudo guardar el turno. Revisá tu conexión.");
+    });
+});
+
+// ================= 4. MIS TURNOS =================
+document.getElementById("btn-back-home").addEventListener("click", initClientHome);
+
+function renderMyTurns() {
+  
+  const container = document.getElementById("active-booking-container");
+  const myBookings = bookingsDB.filter(b => b.clientEmail === currentUser.email);
+
+  if (myBookings.length === 0) {
+    container.innerHTML = `
+      <div class="card-glass" style="text-align:center; padding: 30px 20px;">
+        <i class="ri-calendar-close-line" style="font-size: 38px; color: var(--text-muted);"></i>
+        <p style="margin-top:10px; color: var(--text-muted); font-size:14px;">No tenés ningún turno reservado todavía.</p>
+        <button onclick="initClientHome()" class="btn-gold mt-16">SACAR UN TURNO</button>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = myBookings.map(b => `
+    <div class="turn-card">
+      <span class="turn-badge"><i class="ri-checkbox-circle-fill"></i> TURNO CONFIRMADO</span>
+      <h3>${b.service} — $${b.price.toLocaleString("es-AR")}</h3>
+      <p class="turn-detail"><i class="ri-user-star-line"></i> Barbero: <strong>${b.barber}</strong></p>
+      <p class="turn-detail"><i class="ri-calendar-line"></i> Fecha: <strong>${b.date}</strong> a las <strong>${b.time} hs</strong></p>
+      <div class="turn-note"><strong>Detalle:</strong> ${b.notes}</div>
+      <button class="btn-cancel" onclick="cancelClientBooking(${b.id})">
+        <i class="ri-close-circle-line"></i> CANCELAR TURNO CON TIEMPO
+      </button>
+    </div>
+  `).join("");
+}
+
+db.collection("bookings").onSnapshot((snapshot) => {
+  bookingsDB = snapshot.docs.map((doc) => ({
+    firestoreId: doc.id,
+    ...doc.data()
+  }));
+
+  if (typeof renderTimeSlots === "function") {
+    renderTimeSlots();
+  }
+  if (typeof renderMyTurns === "function" && currentUser) {
+    renderMyTurns();
+  }
+  if (typeof renderAdminBookings === "function") {
+  renderAdminBookings();
+}
+});
+window.cancelClientBooking = function(id) {
+  if (confirm("¿Seguro que querés cancelar tu turno? El horario volverá a quedar libre para otro cliente.")) {
+    const target = bookingsDB.find(b => b.id === id);
+    if (target && target.firestoreId) {
+      db.collection("bookings").doc(target.firestoreId).delete()
+        .catch((error) => {
+          console.error("Error al cancelar el turno:", error);
+          alert("No se pudo cancelar el turno en la nube.");
+        });
+    } else {
+      bookingsDB = bookingsDB.filter(b => b.id !== id);
+      if (typeof renderMyTurns === "function") renderMyTurns();
+    }
+  }
+};
+
+// ================= 5. PANEL ADMINISTRADOR (BARBERO) =================
+function initAdminPanel() {
+  renderAdminBookings();
+  showScreen("screen-admin");
+}
+
+document.getElementById("admin-filter-barber").addEventListener("change", renderAdminBookings);
+
+function renderAdminBookings() {
+  const filter = document.getElementById("admin-filter-barber").value;
+  const listContainer = document.getElementById("admin-bookings-list");
+
+  const filtered = filter === "ALL" 
+    ? bookingsDB 
+    : bookingsDB.filter(b => b.barber === filter);
+
+  // Ordenar por fecha y hora
+  filtered.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+
+  // Actualizar estadísticas
+  document.getElementById("stat-total-turns").textContent = filtered.length;
+  const totalMoney = filtered.reduce((acc, item) => acc + item.price, 0);
+  document.getElementById("stat-total-money").textContent = `$${totalMoney.toLocaleString("es-AR")}`;
+
+  if (filtered.length === 0) {
+    listContainer.innerHTML = `<p style="text-align:center; color:var(--text-muted); margin-top:20px;">No hay turnos agendados.</p>`;
+    return;
+  }
+
+  listContainer.innerHTML = filtered.map(b => `
+    <div class="admin-item">
+      <div class="admin-item-header">
+        <span class="admin-time">${b.date} • ${b.time} hs</span>
+        <strong style="color:var(--text-main);">$${b.price.toLocaleString("es-AR")}</strong>
+      </div>
+      <p style="font-size:15px; font-weight:700;">${b.clientName}</p>
+      <p style="font-size:12px; color:var(--text-muted);">${b.service} • Con <b>${b.barber}</b></p>
+      <p style="font-size:12px; color:#ccc; margin-top:4px;"><i>"${b.notes}"</i></p>
+      
+      <div class="admin-actions">
+        <a href="https://wa.me/549${b.clientPhone.replace(/\D/g,'')}?text=Hola%20${encodeURIComponent(b.clientName)},%20te%20escribimos%20de%20la%20barber%C3%ADa%20por%20tu%20turno%20de%20las%20${b.time}." 
+           target="_blank" class="btn-small-wa">
+          <i class="ri-whatsapp-line"></i> WhatsApp (${b.clientPhone})
+        </a>
+        <button class="btn-small-del" onclick="adminDeleteBooking(${b.id})" title="Cancelar o Finalizar">
+          <i class="ri-delete-bin-line"></i>
+        </button>
+      </div>
+    </div>
+  `).join("");
+}
+
+window.adminDeleteBooking = function(id) {
+  if (confirm("¿Eliminar este turno de la agenda?")) {
+    const target = bookingsDB.find(b => b.id === id);
+    if (target && target.firestoreId) {
+      db.collection("bookings").doc(target.firestoreId).delete()
+        .catch((error) => {
+          console.error("Error al eliminar el turno:", error);
+          alert("No se pudo eliminar el turno en la nube.");
+        });
+    } else {
+      bookingsDB = bookingsDB.filter(b => b.id !== id);
+      if (typeof renderAdminBookings === "function") renderAdminBookings();
+    }
+  }
+};
+
+// ================= INICIO AUTOMÁTICO SI HAY SESIÓN =================
+if (currentUser) {
+  if (currentUser.role === "admin") initAdminPanel();
+  else initClientHome();
+}

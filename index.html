@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>BLADE & GOLD | Barbería App</title>
+  <!-- Iconos RemixIcon y Fuentes Google -->
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="app-container">
+    
+    <!-- ================= 1. PANTALLA LOGIN / REGISTRO ================= -->
+    <section id="screen-auth" class="screen active auth-center">
+      <div class="brand-header">
+        <div class="logo-badge"><i class="ri-scissors-2-fill"></i></div>
+        <h1>BLADE <span>&</span> GOLD</h1>
+        <p>BARBER STUDIO • RESERVAS</p>
+      </div>
+
+      <!-- Formulario Iniciar Sesión -->
+      <form id="form-login" class="card-glass">
+        <h2>Iniciar Sesión</h2>
+        <div class="input-group">
+          <i class="ri-mail-line"></i>
+          <input type="email" id="login-email" placeholder="Correo electrónico" required>
+        </div>
+        <div class="input-group">
+          <i class="ri-lock-password-line"></i>
+          <input type="password" id="login-pass" placeholder="Contraseña" required>
+        </div>
+        <button type="submit" class="btn-gold full-width">INGRESAR</button>
+        
+        <p class="switch-auth">¿No tenés cuenta? <span id="to-register">Registrate acá</span></p>
+        <div class="admin-hint">
+          <small>Demo Barbero: <b>admin@barberia.com</b> / <b>admin123</b></small>
+        </div>
+      </form>
+
+      <!-- Formulario Registro -->
+      <form id="form-register" class="card-glass hidden">
+        <h2>Crear Cuenta</h2>
+        <div class="input-group">
+          <i class="ri-user-line"></i>
+          <input type="text" id="reg-name" placeholder="Tu Nombre y Apellido" required>
+        </div>
+        <div class="input-group">
+          <i class="ri-whatsapp-line"></i>
+          <input type="tel" id="reg-phone" placeholder="Número de teléfono (Ej: 2645123456)" required>
+        </div>
+        <div class="input-group">
+          <i class="ri-mail-line"></i>
+          <input type="email" id="reg-email" placeholder="Correo electrónico" required>
+        </div>
+        <div class="input-group">
+          <i class="ri-lock-2-line"></i>
+          <input type="password" id="reg-pass" placeholder="Creá una contraseña para la app" required>
+        </div>
+        <button type="submit" class="btn-gold full-width">REGISTRARME E INGRESAR</button>
+        <p class="switch-auth">¿Ya tenés cuenta? <span id="to-login">Iniciá sesión</span></p>
+      </form>
+    </section>
+
+    <!-- ================= 2. MENÚ PRINCIPAL (SERVICIOS) ================= -->
+    <section id="screen-services" class="screen">
+      <header class="top-bar">
+        <div>
+          <span class="greeting">Hola, <strong id="user-display-name">Cliente</strong></span>
+          <h2>Elegí tu estilo</h2>
+        </div>
+        <div class="header-actions">
+          <button id="btn-go-my-turns" class="icon-btn" title="Mis Turnos">
+            <i class="ri-calendar-check-line"></i>
+          </button>
+          <button id="btn-logout-client" class="icon-btn" title="Salir">
+            <i class="ri-logout-box-r-line"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Listado emergente de servicios -->
+      <div class="services-list">
+        <div class="service-card" data-service="Corte de Pelo" data-price="6000">
+          <div class="service-icon"><i class="ri-scissors-cut-line"></i></div>
+          <div class="service-info">
+            <h3>Corte de Pelo</h3>
+            <p>Fade, clásico, tijera o máquina • 35 min</p>
+          </div>
+          <div class="service-price">$6.000</div>
+        </div>
+
+        <div class="service-card" data-service="Corte + Barba" data-price="8000">
+          <div class="service-icon"><i class="ri-vip-crown-line"></i></div>
+          <div class="service-info">
+            <h3>Corte + Barba</h3>
+            <p>Corte completo + perfilado y toalla caliente • 45 min</p>
+          </div>
+          <div class="service-price">$8.000</div>
+        </div>
+      </div>
+
+      <!-- Campo de especificación -->
+      <div class="card-glass mt-16">
+        <label for="cut-details" class="field-label">
+          <i class="ri-edit-2-line"></i> Especificá tu corte (Opcional)
+        </label>
+        <textarea id="cut-details" rows="3" placeholder="Ej: Degradé medio con navaja, arriba solo despuntar con tijera..."></textarea>
+      </div>
+
+      <!-- Botón flotante Siguiente -->
+      <button id="btn-next-to-booking" class="btn-floating hidden">
+        <span>SIGUIENTE • ELEGIR TURNO</span>
+        <i class="ri-arrow-right-line"></i>
+      </button>
+    </section>
+
+    <!-- ================= 3. RESERVA DE TURNOS ================= -->
+    <section id="screen-booking" class="screen">
+      <header class="top-bar">
+        <button id="btn-back-to-services" class="icon-btn"><i class="ri-arrow-left-line"></i></button>
+        <h2>Reservar Turno</h2>
+        <div style="width: 38px;"></div>
+      </header>
+
+      <!-- Resumen rápido -->
+      <div class="summary-pill">
+        <span id="booking-summary-service">Corte de Pelo</span>
+        <strong id="booking-summary-price">$6.000</strong>
+      </div>
+
+      <!-- Selección de Barbero -->
+      <div class="section-block">
+        <label class="field-label"><i class="ri-user-star-line"></i> 1. Elegí tu Barbero</label>
+        <div class="barbers-grid" id="barbers-list">
+          <div class="barber-chip selected" data-barber="Mateo (Master)">
+            <div class="avatar">M</div>
+            <span>Mateo</span>
+          </div>
+          <div class="barber-chip" data-barber="Lucas (Fade Pro)">
+            <div class="avatar">L</div>
+            <span>Lucas</span>
+          </div>
+          <div class="barber-chip" data-barber="Thiago (Barba)">
+            <div class="avatar">T</div>
+            <span>Thiago</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Calendario -->
+      <div class="section-block">
+        <label class="field-label" for="booking-date"><i class="ri-calendar-event-line"></i> 2. Seleccioná el Día</label>
+        <input type="date" id="booking-date" class="date-input">
+      </div>
+
+      <!-- Horarios Laborales (9-13 y 15-20) -->
+      <div class="section-block">
+        <label class="field-label"><i class="ri-time-line"></i> 3. Horarios Disponibles</label>
+        
+        <p class="shift-title">Turno Mañana (09:00 a 13:00)</p>
+        <div class="slots-grid" id="morning-slots"></div>
+
+        <p class="shift-title mt-12">Turno Tarde (15:00 a 20:00)</p>
+        <div class="slots-grid" id="afternoon-slots"></div>
+      </div>
+
+      <!-- Botón Siguiente hacia Mis Turnos -->
+      <button id="btn-confirm-booking" class="btn-gold full-width mt-16" disabled>
+        SIGUIENTE • CONFIRMAR TURNO
+      </button>
+    </section>
+
+    <!-- ================= 4. MIS TURNOS + MAPS + WHATSAPP ================= -->
+    <section id="screen-my-turns" class="screen">
+      <header class="top-bar">
+        <button id="btn-back-home" class="icon-btn"><i class="ri-home-4-line"></i></button>
+        <h2>Mis Turnos</h2>
+        <div style="width: 38px;"></div>
+      </header>
+
+      <!-- Contenedor de reserva activa -->
+      <div id="active-booking-container"></div>
+
+      <!-- Ubicación Google Maps + Contacto WhatsApp en la parte inferior -->
+      <div class="location-footer card-glass">
+        <h3><i class="ri-map-pin-2-fill"></i> ¿Cómo llegar al local?</h3>
+        <p class="address-text">Av. Libertador Gral. San Martín 1420, San Juan</p>
+        
+        <div class="map-wrapper">
+          <iframe 
+            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3400.528458268456!2d-68.5363903!3d-31.5373215!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x968140281b05903b%3A0x8f881e67c9d2b0d8!2sSan%20Juan%2C%20Argentina!5e0!3m2!1ses!2sar!4v1700000000000" 
+            width="100%" height="150" style="border:0;" allowfullscreen="" loading="lazy">
+          </iframe>
+        </div>
+
+        <a href="https://wa.me/5492645000000?text=Hola!%20Tengo%20una%20consulta%20por%20mi%20turno%20en%20la%20barber%C3%ADa." 
+           target="_blank" class="btn-whatsapp full-width">
+          <i class="ri-whatsapp-fill"></i> CONTACTAR AL BARBERO POR WHATSAPP
+        </a>
+      </div>
+    </section>
+
+    <!-- ================= 5. PANEL ADMINISTRADOR (BARBERO) ================= -->
+    <section id="screen-admin" class="screen">
+      <header class="top-bar">
+        <div>
+          <span class="badge-admin">MODO BARBERO</span>
+          <h2>Agenda de Turnos</h2>
+        </div>
+        <button id="btn-logout-admin" class="icon-btn" title="Cerrar Sesión">
+          <i class="ri-logout-box-r-line"></i>
+        </button>
+      </header>
+
+      <!-- Métricas rápidas -->
+      <div class="admin-stats">
+        <div class="stat-box">
+          <span id="stat-total-turns">0</span>
+          <small>Turnos Activos</small>
+        </div>
+        <div class="stat-box">
+          <span id="stat-total-money">$0</span>
+          <small>Caja Estimada</small>
+        </div>
+      </div>
+
+      <!-- Filtro por barbero -->
+      <div class="filter-bar">
+        <select id="admin-filter-barber" class="date-input">
+          <option value="ALL">Todos los barberos</option>
+          <option value="Mateo (Master)">Mateo (Master)</option>
+          <option value="Lucas (Fade Pro)">Lucas (Fade Pro)</option>
+          <option value="Thiago (Barba)">Thiago (Barba)</option>
+        </select>
+      </div>
+
+      <!-- Lista de todos los turnos -->
+      <div id="admin-bookings-list" class="admin-list"></div>
+    </section>
+
+  </div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
