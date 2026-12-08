@@ -659,3 +659,69 @@ textarea:focus {
 
 .mt-12 { margin-top: 12px; }
 .mt-16 { margin-top: 16px; }
+
+/* ================= DISPONIBILIDAD DE BARBEROS ================= */
+.barber-chip.unavailable {
+  opacity: 0.45;
+  border-color: rgba(255, 77, 77, 0.35);
+  background: rgba(255, 77, 77, 0.06);
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.barber-status-tag {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.barber-status-tag.available {
+  color: var(--whatsapp);
+}
+
+.barber-status-tag.unavailable {
+  color: var(--danger);
+}
+
+.availability-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.availability-status-text {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.availability-status-text.available {
+  color: var(--whatsapp);
+}
+
+.availability-status-text.unavailable {
+  color: var(--danger);
+}
+
+.btn-availability {
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: none;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-availability.to-unavailable {
+  background: rgba(255, 77, 77, 0.16);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+
+.btn-availability.to-available {
+  background: rgba(37, 211, 102, 0.16);
+  color: var(--whatsapp);
+  border: 1px solid var(--whatsapp);
+}

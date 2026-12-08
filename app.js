@@ -1,5 +1,5 @@
 const firebaseConfig = {
-  apiKey: "TU_API_KEY",
+  apiKey: "AIzaSyA7VUYf5ijy3EJX_zQMEB7hJywnvUu7Qrw",
   authDomain: "barberia-app-cce2e.firebaseapp.com",
   projectId: "barberia-app-cce2e",
   storageBucket: "barberia-app-cce2e.firebasestorage.app",
@@ -152,6 +152,9 @@ document.getElementById("btn-next-to-booking").addEventListener("click", () => {
   draftBooking.date = dateInput.value;
 
   renderTimeSlots();
+  if (typeof applyBarbersAvailabilityToUI === "function") {
+    applyBarbersAvailabilityToUI();
+  }
   showScreen("screen-booking");
 });
 
@@ -167,7 +170,7 @@ document.getElementById("btn-back-to-services").addEventListener("click", () => 
 
 // Selección de barbero
 document.querySelectorAll(".barber-chip").forEach(chip => {
-  chip.addEventListener("click", () => {
+  chip.addEventListener("click", () => { if (!isBarberAvailable(chip.dataset.barber)) return; 
     document.querySelectorAll(".barber-chip").forEach(c => c.classList.remove("selected"));
     chip.classList.add("selected");
     draftBooking.barber = chip.dataset.barber;
@@ -386,3 +389,128 @@ if (currentUser) {
   if (currentUser.role === "admin") initAdminPanel();
   else initClientHome();
 }
+
+// ================= DISPONIBILIDAD DE BARBEROS (FIRESTORE) =================
+const BARBERS_CONFIG = [
+  { id: "mateo", name: "Mateo (Master)", shortName: "Mateo", initial: "M" },
+  { id: "lucas", name: "Lucas (Fade Pro)", shortName: "Lucas", initial: "L" },
+  { id: "thiago", name: "Thiago (Barba)", shortName: "Thiago", initial: "T" }
+];
+
+let barbersAvailability = {
+  mateo: true,
+  lucas: true,
+  thiago: true
+};
+
+function getBarberIdByName(name) {
+  const found = BARBERS_CONFIG.find(b => b.name === name);
+  return found ? found.id : null;
+}
+
+function isBarberAvailable(name) {
+  const id = getBarberIdByName(name);
+  if (!id) return true;
+  return barbersAvailability[id] !== false;
+}
+
+function applyBarbersAvailabilityToUI() {
+  const chips = document.querySelectorAll("#barbers-list .barber-chip");
+  let firstAvailableBarber = null;
+
+  chips.forEach(chip => {
+    const barberName = chip.dataset.barber;
+    const available = isBarberAvailable(barberName);
+    let badge = chip.querySelector(".barber-status-tag");
+
+    if (!badge) {
+      badge = document.createElement("small");
+      badge.className = "barber-status-tag";
+      chip.appendChild(badge);
+    }
+
+    if (available) {
+      chip.classList.remove("unavailable");
+      badge.classList.remove("unavailable");
+      badge.classList.add("available");
+      badge.textContent = "Disponible";
+      if (!firstAvailableBarber) firstAvailableBarber = barberName;
+    } else {
+      chip.classList.remove("selected");
+      chip.classList.add("unavailable");
+      badge.classList.remove("available");
+      badge.classList.add("unavailable");
+      badge.textContent = "No disponible";
+    }
+  });
+
+  if (!isBarberAvailable(draftBooking.barber)) {
+    draftBooking.barber = firstAvailableBarber || "";
+    draftBooking.time = "";
+    const confirmBtn = document.getElementById("btn-confirm-booking");
+    if (confirmBtn) confirmBtn.disabled = true;
+
+    chips.forEach(chip => {
+      chip.classList.toggle("selected", chip.dataset.barber === draftBooking.barber);
+    });
+  }
+
+  if (typeof renderTimeSlots === "function") {
+    renderTimeSlots();
+  }
+  if (typeof renderAdminBarbersAvailability === "function") {
+    renderAdminBarbersAvailability();
+  }
+}
+
+function renderAdminBarbersAvailability() {
+  const container = document.getElementById("admin-barbers-availability");
+  if (!container) return;
+
+  container.innerHTML = BARBERS_CONFIG.map(b => {
+    const available = barbersAvailability[b.id] !== false;
+    return `
+      <div class="admin-item availability-card">
+        <div>
+          <p style="font-size:14px; font-weight:700;">${b.name}</p>
+          <small class="availability-status-text ${available ? "available" : "unavailable"}">
+            ${available ? "Disponible hoy" : "Barbero no disponible"}
+          </small>
+        </div>
+        <button
+          type="button"
+          onclick="toggleBarberAvailability('${b.id}')"
+          class="btn-availability ${available ? "to-unavailable" : "to-available"}">
+          ${available ? "Marcar no disponible" : "Marcar disponible"}
+        </button>
+      </div>
+    `;
+  }).join("");
+}
+
+window.toggleBarberAvailability = function(barberId) {
+  const currentState = barbersAvailability[barberId] !== false;
+  const nextState = !currentState;
+
+  db.collection("barbers").doc(barberId).set({
+    available: nextState
+  }, { merge: true }).catch((error) => {
+    console.error("Error al actualizar disponibilidad del barbero:", error);
+    alert("No se pudo actualizar la disponibilidad en Firestore.");
+  });
+};
+
+db.collection("barbers").onSnapshot((snapshot) => {
+  BARBERS_CONFIG.forEach(b => {
+    barbersAvailability[b.id] = true;
+  });
+
+  snapshot.forEach((doc) => {
+    const data = doc.data();
+    if (typeof data.available === "boolean") {
+      barbersAvailability[doc.id] = data.available;
+    }
+  });
+
+  applyBarbersAvailabilityToUI();
+});
