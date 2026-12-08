@@ -9,6 +9,7 @@ const firebaseConfig = {
 
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
+
 // ================= ESTADO Y DATOS INICIALES =================
 const ADMIN_EMAIL = "admin@barberia.com";
 const ADMIN_PASS = "admin123";
@@ -170,7 +171,8 @@ document.getElementById("btn-back-to-services").addEventListener("click", () => 
 
 // Selección de barbero
 document.querySelectorAll(".barber-chip").forEach(chip => {
-  chip.addEventListener("click", () => { if (!isBarberAvailable(chip.dataset.barber)) return; 
+  chip.addEventListener("click", () => {
+    if (!isBarberAvailable(chip.dataset.barber)) return;
     document.querySelectorAll(".barber-chip").forEach(c => c.classList.remove("selected"));
     chip.classList.add("selected");
     draftBooking.barber = chip.dataset.barber;
@@ -241,7 +243,8 @@ document.getElementById("btn-confirm-booking").addEventListener("click", () => {
     date: draftBooking.date,
     time: draftBooking.time
   };
-db.collection("bookings").add(newBooking)
+
+  db.collection("bookings").add(newBooking)
     .then(() => {
       showScreen("screen-my-turns");
     })
@@ -255,8 +258,9 @@ db.collection("bookings").add(newBooking)
 document.getElementById("btn-back-home").addEventListener("click", initClientHome);
 
 function renderMyTurns() {
-  
   const container = document.getElementById("active-booking-container");
+  if (!container || !currentUser) return;
+
   const myBookings = bookingsDB.filter(b => b.clientEmail === currentUser.email);
 
   if (myBookings.length === 0) {
@@ -273,7 +277,7 @@ function renderMyTurns() {
   container.innerHTML = myBookings.map(b => `
     <div class="turn-card">
       <span class="turn-badge"><i class="ri-checkbox-circle-fill"></i> TURNO CONFIRMADO</span>
-      <h3>${b.service} — $${b.price.toLocaleString("es-AR")}</h3>
+      <h3>${b.service} — $${Number(b.price || 0).toLocaleString("es-AR")}</h3>
       <p class="turn-detail"><i class="ri-user-star-line"></i> Barbero: <strong>${b.barber}</strong></p>
       <p class="turn-detail"><i class="ri-calendar-line"></i> Fecha: <strong>${b.date}</strong> a las <strong>${b.time} hs</strong></p>
       <div class="turn-note"><strong>Detalle:</strong> ${b.notes}</div>
@@ -297,9 +301,10 @@ db.collection("bookings").onSnapshot((snapshot) => {
     renderMyTurns();
   }
   if (typeof renderAdminBookings === "function") {
-  renderAdminBookings();
-}
+    renderAdminBookings();
+  }
 });
+
 window.cancelClientBooking = function(id) {
   if (confirm("¿Seguro que querés cancelar tu turno? El horario volverá a quedar libre para otro cliente.")) {
     const target = bookingsDB.find(b => b.id === id);
@@ -317,55 +322,92 @@ window.cancelClientBooking = function(id) {
 };
 
 // ================= 5. PANEL ADMINISTRADOR (BARBERO) =================
+const WEEKDAY_NAMES = {
+  0: "Domingo",
+  1: "Lunes",
+  2: "Martes",
+  3: "Miércoles",
+  4: "Jueves",
+  5: "Viernes",
+  6: "Sábado"
+};
+
+// Convierte "YYYY-MM-DD" al día de la semana (0 = Domingo ... 6 = Sábado) sin desfase horario
+function getWeekdayFromISO(dateStr) {
+  if (!dateStr) return null;
+  const parts = dateStr.split("-");
+  if (parts.length !== 3) return null;
+  const year = Number(parts[0]);
+  const month = Number(parts[1]) - 1;
+  const day = Number(parts[2]);
+  const d = new Date(year, month, day);
+  return Number.isNaN(d.getTime()) ? null : d.getDay();
+}
+
 function initAdminPanel() {
   renderAdminBookings();
   showScreen("screen-admin");
 }
 
 document.getElementById("admin-filter-barber").addEventListener("change", renderAdminBookings);
+document.getElementById("admin-filter-day").addEventListener("change", renderAdminBookings);
 
 function renderAdminBookings() {
-  const filter = document.getElementById("admin-filter-barber").value;
+  const daySelect = document.getElementById("admin-filter-day");
+  const barberFilter = document.getElementById("admin-filter-barber").value;
   const listContainer = document.getElementById("admin-bookings-list");
 
-  const filtered = filter === "ALL" 
-    ? bookingsDB 
-    : bookingsDB.filter(b => b.barber === filter);
+  if (!daySelect || !listContainer) return;
+
+  const selectedDay = daySelect.value;
+
+  const filtered = bookingsDB.filter(b => {
+    const matchesBarber = barberFilter === "ALL" || b.barber === barberFilter;
+    const bookingDay = getWeekdayFromISO(b.date);
+    const matchesDay = selectedDay === "ALL" || String(bookingDay) === selectedDay;
+
+    return matchesBarber && matchesDay;
+  });
 
   // Ordenar por fecha y hora
-  filtered.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  filtered.sort((a, b) => `${a.date || ""} ${a.time || ""}`.localeCompare(`${b.date || ""} ${b.time || ""}`));
 
-  // Actualizar estadísticas
+  // Actualizar estadísticas según el filtro activo
   document.getElementById("stat-total-turns").textContent = filtered.length;
-  const totalMoney = filtered.reduce((acc, item) => acc + item.price, 0);
+  const totalMoney = filtered.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
   document.getElementById("stat-total-money").textContent = `$${totalMoney.toLocaleString("es-AR")}`;
 
   if (filtered.length === 0) {
-    listContainer.innerHTML = `<p style="text-align:center; color:var(--text-muted); margin-top:20px;">No hay turnos agendados.</p>`;
+    const dayLabel = selectedDay === "ALL" ? "" : ` los ${WEEKDAY_NAMES[Number(selectedDay)]}s`;
+    listContainer.innerHTML = `<p style="text-align:center; color:var(--text-muted); margin-top:20px;">No hay turnos agendados${dayLabel}.</p>`;
     return;
   }
 
-  listContainer.innerHTML = filtered.map(b => `
-    <div class="admin-item">
-      <div class="admin-item-header">
-        <span class="admin-time">${b.date} • ${b.time} hs</span>
-        <strong style="color:var(--text-main);">$${b.price.toLocaleString("es-AR")}</strong>
+  listContainer.innerHTML = filtered.map(b => {
+    const dayNum = getWeekdayFromISO(b.date);
+    const dayText = dayNum !== null ? `${WEEKDAY_NAMES[dayNum]} ` : "";
+    return `
+      <div class="admin-item">
+        <div class="admin-item-header">
+          <span class="admin-time">${dayText}${b.date} • ${b.time} hs</span>
+          <strong style="color:var(--text-main);">$${Number(b.price || 0).toLocaleString("es-AR")}</strong>
+        </div>
+        <p style="font-size:15px; font-weight:700;">${b.clientName}</p>
+        <p style="font-size:12px; color:var(--text-muted);">${b.service} • Con <b>${b.barber}</b></p>
+        <p style="font-size:12px; color:#ccc; margin-top:4px;"><i>"${b.notes}"</i></p>
+        
+        <div class="admin-actions">
+          <a href="https://wa.me/549${(b.clientPhone || "").replace(/\D/g,'')}?text=Hola%20${encodeURIComponent(b.clientName)},%20te%20escribimos%20de%20la%20barber%C3%ADa%20por%20tu%20turno%20de%20las%20${b.time}." 
+             target="_blank" class="btn-small-wa">
+            <i class="ri-whatsapp-line"></i> WhatsApp (${b.clientPhone})
+          </a>
+          <button class="btn-small-del" onclick="adminDeleteBooking(${b.id})" title="Cancelar o Finalizar">
+            <i class="ri-delete-bin-line"></i>
+          </button>
+        </div>
       </div>
-      <p style="font-size:15px; font-weight:700;">${b.clientName}</p>
-      <p style="font-size:12px; color:var(--text-muted);">${b.service} • Con <b>${b.barber}</b></p>
-      <p style="font-size:12px; color:#ccc; margin-top:4px;"><i>"${b.notes}"</i></p>
-      
-      <div class="admin-actions">
-        <a href="https://wa.me/549${b.clientPhone.replace(/\D/g,'')}?text=Hola%20${encodeURIComponent(b.clientName)},%20te%20escribimos%20de%20la%20barber%C3%ADa%20por%20tu%20turno%20de%20las%20${b.time}." 
-           target="_blank" class="btn-small-wa">
-          <i class="ri-whatsapp-line"></i> WhatsApp (${b.clientPhone})
-        </a>
-        <button class="btn-small-del" onclick="adminDeleteBooking(${b.id})" title="Cancelar o Finalizar">
-          <i class="ri-delete-bin-line"></i>
-        </button>
-      </div>
-    </div>
-  `).join("");
+    `;
+  }).join("");
 }
 
 window.adminDeleteBooking = function(id) {
