@@ -79,31 +79,69 @@
         </div>
       </header>
 
-      <!-- Listado emergente de servicios -->
-      <div class="services-list">
-        <div class="service-card" data-service="Corte de Pelo" data-price="6000">
-          <div class="service-icon"><i class="ri-scissors-cut-line"></i></div>
-          <div class="service-info">
-            <h3>Corte de Pelo</h3>
-            <p>Fade, clásico, tijera o máquina • 35 min</p>
+      <!-- Listado de servicios con imagen arriba y detalle + precio abajo -->
+      <div class="services-showcase-grid">
+        <div class="service-showcase-card" data-service="Corte de Pelo" data-price="6000">
+          <div class="service-card-media">
+            <img src="img/corte de peloo.jpg" alt="Corte de Pelo" loading="lazy">
+            <span class="service-duration-badge"><i class="ri-time-line"></i> 35 min</span>
           </div>
-          <div class="service-price">$6.000</div>
+          <div class="service-card-body">
+            <div class="service-card-top">
+              <h3>Corte de Pelo</h3>
+              <span class="service-price" id="client-price-corte">$6.000</span>
+            </div>
+            <p>Fade, clásico, tijera o máquina con terminación prolija.</p>
+          </div>
         </div>
 
-        <div class="service-card" data-service="Corte + Barba" data-price="8000">
-          <div class="service-icon"><i class="ri-vip-crown-line"></i></div>
-          <div class="service-info">
-            <h3>Corte + Barba</h3>
-            <p>Corte completo + perfilado y toalla caliente • 45 min</p>
+        <div class="service-showcase-card" data-service="Corte + Barba" data-price="8000">
+          <div class="service-card-media">
+            <img src="img/corte+barba.jpg" alt="Corte + Barba" loading="lazy">
+            <span class="service-duration-badge"><i class="ri-time-line"></i> 45 min</span>
           </div>
-          <div class="service-price">$8.000</div>
+          <div class="service-card-body">
+            <div class="service-card-top">
+              <h3>Corte + Barba</h3>
+              <span class="service-price" id="client-price-barba">$8.000</span>
+            </div>
+            <p>Corte completo más perfilado de barba y toalla caliente.</p>
+          </div>
+        </div>
+
+        <div class="service-showcase-card" data-service="Color" data-price="12000">
+          <div class="service-card-media">
+            <img src="img/color.jpg" alt="Color" loading="lazy">
+            <span class="service-duration-badge"><i class="ri-time-line"></i> 60 min</span>
+          </div>
+          <div class="service-card-body">
+            <div class="service-card-top">
+              <h3>Color</h3>
+              <span class="service-price" id="client-price-color">$12.000</span>
+            </div>
+            <p>Coloración global, fantasía o reflejos con cuidado capilar.</p>
+          </div>
+        </div>
+
+        <div class="service-showcase-card" data-service="Barba Sola" data-price="4000">
+          <div class="service-card-media">
+            <img src="img/barba.jpg" alt="Barba Sola" loading="lazy">
+            <span class="service-duration-badge"><i class="ri-time-line"></i> 25 min</span>
+          </div>
+          <div class="service-card-body">
+            <div class="service-card-top">
+              <h3>Barba Sola</h3>
+              <span class="service-price" id="client-price-barba-sola">$4.000</span>
+            </div>
+            <p>Recorte, rebaje y delineado a navaja con acabado limpio.</p>
+          </div>
         </div>
       </div>
 
       <!-- Campo de especificación -->
       <div class="card-glass mt-16">
         <label for="cut-details" class="field-label">
-          <i class="ri-edit-2-line"></i> Especificá tu corte (Opcional)
+          <i class="ri-edit-2-line"></i> Especificá tu corte o color (Opcional)
         </label>
         <textarea id="cut-details" rows="3" placeholder="Ej: Degradé medio con navaja, arriba solo despuntar con tijera..."></textarea>
       </div>
@@ -222,6 +260,68 @@
         <div class="stat-box">
           <span id="stat-total-money">$0</span>
           <small>Caja Estimada</small>
+        </div>
+      </div>
+
+      <!-- Gestión de precios de servicios (sincronizado con clientes) -->
+      <div class="section-block">
+        <label class="field-label"><i class="ri-price-tag-3-line"></i> Precios de Servicios (Clientes)</label>
+        <div class="services-list" id="admin-services-pricing">
+          <div class="service-card admin-service-card">
+            <div class="service-icon"><i class="ri-scissors-cut-line"></i></div>
+            <div class="service-info">
+              <h3>Corte de Pelo</h3>
+              <p>Fade, clásico, tijera o máquina • 35 min</p>
+            </div>
+            <div class="admin-price-right">
+              <span class="service-price" id="admin-price-corte">$6.000</span>
+              <button type="button" class="btn-edit-price" onclick="editServicePrice('corte')">
+                <i class="ri-pencil-line"></i> Modificar
+              </button>
+            </div>
+          </div>
+
+          <div class="service-card admin-service-card">
+            <div class="service-icon"><i class="ri-vip-crown-line"></i></div>
+            <div class="service-info">
+              <h3>Corte + Barba</h3>
+              <p>Corte completo + perfilado y toalla caliente • 45 min</p>
+            </div>
+            <div class="admin-price-right">
+              <span class="service-price" id="admin-price-barba">$8.000</span>
+              <button type="button" class="btn-edit-price" onclick="editServicePrice('barba')">
+                <i class="ri-pencil-line"></i> Modificar
+              </button>
+            </div>
+          </div>
+
+          <div class="service-card admin-service-card">
+            <div class="service-icon"><i class="ri-palette-line"></i></div>
+            <div class="service-info">
+              <h3>Color</h3>
+              <p>Coloración global, fantasía o reflejos • 60 min</p>
+            </div>
+            <div class="admin-price-right">
+              <span class="service-price" id="admin-price-color">$12.000</span>
+              <button type="button" class="btn-edit-price" onclick="editServicePrice('color')">
+                <i class="ri-pencil-line"></i> Modificar
+              </button>
+            </div>
+          </div>
+
+          <div class="service-card admin-service-card">
+            <div class="service-icon"><i class="ri-user-smile-line"></i></div>
+            <div class="service-info">
+              <h3>Barba Sola</h3>
+              <p>Recorte, rebaje y delineado a navaja • 25 min</p>
+            </div>
+            <div class="admin-price-right">
+              <span class="service-price" id="admin-price-barba-sola">$4.000</span>
+              <button type="button" class="btn-edit-price" onclick="editServicePrice('barbaSola')">
+                <i class="ri-pencil-line"></i> Modificar
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 

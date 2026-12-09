@@ -241,7 +241,90 @@ body {
   cursor: pointer;
 }
 
-/* ================= SERVICIOS ================= */
+/* ================= SERVICIOS (TARJETAS CON FOTO) ================= */
+.services-showcase-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.service-showcase-card {
+  background: var(--bg-card);
+  border: 2px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  animation: popUp 0.4s ease backwards;
+}
+
+.service-showcase-card:hover {
+  border-color: rgba(212, 175, 55, 0.4);
+  transform: translateY(-2px);
+}
+
+.service-showcase-card.selected {
+  border-color: var(--gold);
+  background: rgba(212, 175, 55, 0.08);
+  box-shadow: 0 8px 24px rgba(212, 175, 55, 0.18);
+}
+
+.service-card-media {
+  position: relative;
+  width: 100%;
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+
+.service-card-media img {
+  width: 100%;
+  height: auto;
+  max-height: 380px;
+  object-fit: contain;
+  display: block;
+}
+
+.service-duration-badge {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(13, 13, 15, 0.85);
+  backdrop-filter: blur(6px);
+  color: var(--text-main);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 20px;
+}
+
+.service-card-body {
+  padding: 14px 16px 16px;
+}
+
+.service-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.service-card-top h3 {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.service-card-body p {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+/* Listado compacto usado en Admin */
 .services-list {
   display: flex;
   flex-direction: column;
@@ -304,6 +387,47 @@ body {
   font-size: 20px;
   color: var(--gold);
   font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Tarjetas de precios en el panel de admin */
+.admin-service-card {
+  cursor: default;
+}
+
+.admin-service-card:hover {
+  border-color: rgba(212, 175, 55, 0.35);
+}
+
+.admin-price-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-edit-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  background: rgba(212, 175, 55, 0.14);
+  color: var(--gold);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+}
+
+.btn-edit-price:hover {
+  background: rgba(212, 175, 55, 0.24);
+}
+
+.btn-edit-price:active {
+  transform: scale(0.96);
 }
 
 .field-label {

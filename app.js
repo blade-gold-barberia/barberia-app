@@ -18,6 +18,128 @@ const ADMIN_PASS = "admin123";
 const MORNING_SLOTS = ["09:00", "09:40", "10:20", "11:00", "11:40", "12:20"];
 const AFTERNOON_SLOTS = ["15:00", "15:40", "16:20", "17:00", "17:40", "18:20", "19:00", "19:40"];
 
+// Precios dinámicos de servicios (sincronizados con Firestore)
+const SERVICES_META = {
+  corte: {
+    key: "corte",
+    serviceName: "Corte de Pelo",
+    defaultPrice: 6000,
+    clientPriceId: "client-price-corte",
+    adminPriceId: "admin-price-corte"
+  },
+  barba: {
+    key: "barba",
+    serviceName: "Corte + Barba",
+    defaultPrice: 8000,
+    clientPriceId: "client-price-barba",
+    adminPriceId: "admin-price-barba"
+  },
+  color: {
+    key: "color",
+    serviceName: "Color",
+    defaultPrice: 12000,
+    clientPriceId: "client-price-color",
+    adminPriceId: "admin-price-color"
+  },
+  barbaSola: {
+    key: "barbaSola",
+    serviceName: "Barba Sola",
+    defaultPrice: 4000,
+    clientPriceId: "client-price-barba-sola",
+    adminPriceId: "admin-price-barba-sola"
+  }
+};
+
+let servicePrices = {
+  corte: SERVICES_META.corte.defaultPrice,
+  barba: SERVICES_META.barba.defaultPrice,
+  color: SERVICES_META.color.defaultPrice,
+  barbaSola: SERVICES_META.barbaSola.defaultPrice
+};
+
+function formatARS(amount) {
+  return `$${Number(amount || 0).toLocaleString("es-AR")}`;
+}
+
+function getServiceMetaByName(serviceName) {
+  return Object.values(SERVICES_META).find(meta => meta.serviceName === serviceName) || null;
+}
+
+function getServicePriceByName(serviceName) {
+  const meta = getServiceMetaByName(serviceName);
+  if (!meta) return 0;
+  return Number(servicePrices[meta.key]) || meta.defaultPrice;
+}
+
+function applyServicePricesToUI() {
+  Object.values(SERVICES_META).forEach(meta => {
+    const price = Number(servicePrices[meta.key]) || meta.defaultPrice;
+
+    const clientPriceEl = document.getElementById(meta.clientPriceId);
+    if (clientPriceEl) clientPriceEl.textContent = formatARS(price);
+
+    const adminPriceEl = document.getElementById(meta.adminPriceId);
+    if (adminPriceEl) adminPriceEl.textContent = formatARS(price);
+
+    const serviceCard = document.querySelector(`.service-showcase-card[data-service="${meta.serviceName}"]`);
+    if (serviceCard) {
+      serviceCard.dataset.price = String(price);
+      if (serviceCard.classList.contains("selected") && draftBooking.service === meta.serviceName) {
+        draftBooking.price = price;
+      }
+    }
+  });
+
+  if (draftBooking.service) {
+    const updatedPrice = getServicePriceByName(draftBooking.service);
+    draftBooking.price = updatedPrice;
+    const summaryPriceEl = document.getElementById("booking-summary-price");
+    if (summaryPriceEl) summaryPriceEl.textContent = formatARS(updatedPrice);
+  }
+}
+
+window.editServicePrice = function(serviceKey) {
+  const meta = SERVICES_META[serviceKey];
+  if (!meta) return;
+
+  const currentPrice = Number(servicePrices[serviceKey]) || meta.defaultPrice;
+  const input = prompt(`Nuevo precio para "${meta.serviceName}" (en pesos):`, String(currentPrice));
+  if (input === null) return;
+
+  const normalized = Number(String(input).replace(/[^\d]/g, ""));
+  if (!Number.isFinite(normalized) || normalized <= 0) {
+    alert("Ingresá un precio válido mayor a $0.");
+    return;
+  }
+
+  db.collection("services").doc("prices").set({
+    [serviceKey]: normalized
+  }, { merge: true }).catch((error) => {
+    console.error("Error al actualizar el precio en Firestore:", error);
+    alert("No se pudo guardar el precio en Firestore.");
+  });
+};
+
+db.collection("services").doc("prices").onSnapshot((doc) => {
+  servicePrices = {
+    corte: SERVICES_META.corte.defaultPrice,
+    barba: SERVICES_META.barba.defaultPrice,
+    color: SERVICES_META.color.defaultPrice,
+    barbaSola: SERVICES_META.barbaSola.defaultPrice
+  };
+
+  if (doc.exists) {
+    const data = doc.data() || {};
+    Object.values(SERVICES_META).forEach(meta => {
+      if (typeof data[meta.key] === "number" && data[meta.key] > 0) {
+        servicePrices[meta.key] = data[meta.key];
+      }
+    });
+  }
+
+  applyServicePricesToUI();
+});
+
 let currentUser = JSON.parse(localStorage.getItem("barber_current_user")) || null;
 let usersDB = JSON.parse(localStorage.getItem("barber_users")) || [];
 let bookingsDB = JSON.parse(localStorage.getItem("barber_bookings")) || [];
@@ -118,21 +240,26 @@ function initClientHome() {
   document.getElementById("user-display-name").textContent = currentUser.name.split(" ")[0];
   
   // Resetear selección
-  document.querySelectorAll(".service-card").forEach(c => c.classList.remove("selected"));
+  document.querySelectorAll(".service-showcase-card").forEach(c => c.classList.remove("selected"));
   document.getElementById("btn-next-to-booking").classList.add("hidden");
   document.getElementById("cut-details").value = "";
   draftBooking.service = null;
+  draftBooking.price = 0;
 
+  applyServicePricesToUI();
   showScreen("screen-services");
 }
 
-document.querySelectorAll(".service-card").forEach(card => {
+document.querySelectorAll(".service-showcase-card").forEach(card => {
   card.addEventListener("click", () => {
-    document.querySelectorAll(".service-card").forEach(c => c.classList.remove("selected"));
+    document.querySelectorAll(".service-showcase-card").forEach(c => c.classList.remove("selected"));
     card.classList.add("selected");
 
-    draftBooking.service = card.dataset.service;
-    draftBooking.price = parseInt(card.dataset.price);
+    const serviceName = card.dataset.service;
+    const livePrice = getServicePriceByName(serviceName) || parseInt(card.dataset.price, 10) || 0;
+
+    draftBooking.service = serviceName;
+    draftBooking.price = livePrice;
 
     // Mostrar botón flotante Siguiente
     document.getElementById("btn-next-to-booking").classList.remove("hidden");
@@ -141,9 +268,13 @@ document.querySelectorAll(".service-card").forEach(card => {
 
 document.getElementById("btn-next-to-booking").addEventListener("click", () => {
   draftBooking.notes = document.getElementById("cut-details").value.trim();
+  const livePrice = getServicePriceByName(draftBooking.service) || draftBooking.price;
+  draftBooking.price = livePrice;
+  draftBooking.time = "";
+  document.getElementById("btn-confirm-booking").disabled = true;
   
   document.getElementById("booking-summary-service").textContent = draftBooking.service;
-  document.getElementById("booking-summary-price").textContent = `$${draftBooking.price.toLocaleString("es-AR")}`;
+  document.getElementById("booking-summary-price").textContent = formatARS(livePrice);
 
   // Configurar fecha mínima = hoy
   const today = new Date().toISOString().split("T")[0];
@@ -190,7 +321,7 @@ document.getElementById("booking-date").addEventListener("change", (e) => {
   renderTimeSlots();
 });
 
-// Renderizar horarios bloqueando los ya reservados
+// Renderizar horarios bloqueando los ya reservados para ese servicio, barbero y fecha
 function renderTimeSlots() {
   const morningContainer = document.getElementById("morning-slots");
   const afternoonContainer = document.getElementById("afternoon-slots");
@@ -203,17 +334,18 @@ function renderTimeSlots() {
     btn.className = "slot-btn";
     btn.textContent = time;
 
-    // Verificar si ya está ocupado para ese barbero y esa fecha
-    const isOccupied = bookingsDB.some(b => 
-      b.barber === draftBooking.barber && 
-      b.date === draftBooking.date && 
+    // Verificar si ya está ocupado para ese servicio, barbero y esa fecha
+    const isOccupied = bookingsDB.some(b =>
+      b.service === draftBooking.service &&
+      b.barber === draftBooking.barber &&
+      b.date === draftBooking.date &&
       b.time === time
     );
 
     if (isOccupied) {
       btn.classList.add("occupied");
       btn.disabled = true;
-      btn.title = "Horario ocupado";
+      btn.title = "Horario ocupado para este servicio";
     } else {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".slot-btn").forEach(b => b.classList.remove("selected"));
@@ -231,13 +363,15 @@ function renderTimeSlots() {
 
 // Confirmar turno y pasar a Mis Turnos
 document.getElementById("btn-confirm-booking").addEventListener("click", () => {
+  const livePrice = getServicePriceByName(draftBooking.service) || draftBooking.price;
+
   const newBooking = {
     id: Date.now(),
     clientName: currentUser.name,
     clientEmail: currentUser.email,
     clientPhone: currentUser.phone,
     service: draftBooking.service,
-    price: draftBooking.price,
+    price: livePrice,
     notes: draftBooking.notes || "Sin especificaciones extra",
     barber: draftBooking.barber,
     date: draftBooking.date,
@@ -277,7 +411,7 @@ function renderMyTurns() {
   container.innerHTML = myBookings.map(b => `
     <div class="turn-card">
       <span class="turn-badge"><i class="ri-checkbox-circle-fill"></i> TURNO CONFIRMADO</span>
-      <h3>${b.service} — $${Number(b.price || 0).toLocaleString("es-AR")}</h3>
+      <h3>${b.service} — ${formatARS(b.price || 0)}</h3>
       <p class="turn-detail"><i class="ri-user-star-line"></i> Barbero: <strong>${b.barber}</strong></p>
       <p class="turn-detail"><i class="ri-calendar-line"></i> Fecha: <strong>${b.date}</strong> a las <strong>${b.time} hs</strong></p>
       <div class="turn-note"><strong>Detalle:</strong> ${b.notes}</div>
@@ -345,6 +479,7 @@ function getWeekdayFromISO(dateStr) {
 }
 
 function initAdminPanel() {
+  applyServicePricesToUI();
   renderAdminBookings();
   showScreen("screen-admin");
 }
@@ -375,7 +510,7 @@ function renderAdminBookings() {
   // Actualizar estadísticas según el filtro activo
   document.getElementById("stat-total-turns").textContent = filtered.length;
   const totalMoney = filtered.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
-  document.getElementById("stat-total-money").textContent = `$${totalMoney.toLocaleString("es-AR")}`;
+  document.getElementById("stat-total-money").textContent = formatARS(totalMoney);
 
   if (filtered.length === 0) {
     const dayLabel = selectedDay === "ALL" ? "" : ` los ${WEEKDAY_NAMES[Number(selectedDay)]}s`;
@@ -390,7 +525,7 @@ function renderAdminBookings() {
       <div class="admin-item">
         <div class="admin-item-header">
           <span class="admin-time">${dayText}${b.date} • ${b.time} hs</span>
-          <strong style="color:var(--text-main);">$${Number(b.price || 0).toLocaleString("es-AR")}</strong>
+          <strong style="color:var(--text-main);">${formatARS(b.price || 0)}</strong>
         </div>
         <p style="font-size:15px; font-weight:700;">${b.clientName}</p>
         <p style="font-size:12px; color:var(--text-muted);">${b.service} • Con <b>${b.barber}</b></p>
