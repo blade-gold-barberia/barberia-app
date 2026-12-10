@@ -91,19 +91,24 @@ function getTodayISO() {
   return `${y}-${m}-${d}`;
 }
 
-function getUpcomingDays(count = 10) {
+function getUpcomingDays(count = 14, skipSundays = true) {
   const days = [];
   const dayNames = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
   const monthNames = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
   const base = new Date();
 
-  for (let i = 0; i < count; i++) {
+  let offset = 0;
+  while (days.length < count && offset < 60) {
     const d = new Date(base);
-    d.setDate(base.getDate() + i);
+    d.setDate(base.getDate() + offset);
+    offset++;
+
+    if (skipSundays && d.getDay() === 0) continue;
+
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     days.push({
       iso,
-      dayName: i === 0 ? "Hoy" : dayNames[d.getDay()],
+      dayName: days.length === 0 && offset === 1 ? "Hoy" : dayNames[d.getDay()],
       dayNum: `${d.getDate()} ${monthNames[d.getMonth()]}`
     });
   }
