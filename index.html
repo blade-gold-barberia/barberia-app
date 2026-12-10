@@ -1,388 +1,455 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>BLADE & GOLD | Barbería App</title>
-  <!-- Iconos RemixIcon y Fuentes Google -->
-  <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BLADE & GOLD — Turnos de Barbería</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
 </head>
 <body>
+  <div id="app" class="app-shell">
+    <!-- VISTA 1: LOGIN / REGISTRO -->
+    <section id="auth-view" class="view active">
+      <div class="auth-bg"></div>
+      <div class="auth-card">
+        <div class="brand-logo">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M6 3v12a3 3 0 1 0 6 0V9" />
+              <path d="M18 21V9a3 3 0 1 0-6 0v6" />
+              <circle cx="9" cy="15" r="1.2" fill="currentColor" />
+              <circle cx="15" cy="9" r="1.2" fill="currentColor" />
+            </svg>
+          </div>
+       
+          <h1>BLADE &amp; GOLD</h1>
+          <p class="brand-sub">Estilo clásico, precisión moderna. Reservá tu turno en segundos.</p>
+        </div>
 
-  <div class="app-container">
-    
-    <!-- ================= 1. PANTALLA LOGIN / REGISTRO ================= -->
-    <section id="screen-auth" class="screen active auth-center">
-      <div class="brand-header">
-        <div class="logo-badge"><i class="ri-scissors-2-fill"></i></div>
-        <h1>BLADE <span>&</span> GOLD</h1>
-        <p>BARBER STUDIO • RESERVAS</p>
-      </div>
-
-      <!-- Formulario Iniciar Sesión -->
-      <form id="form-login" class="card-glass">
-        <h2>Iniciar Sesión</h2>
-        <div class="input-group">
-          <i class="ri-mail-line"></i>
-          <input type="email" id="login-email" placeholder="Correo electrónico" required>
-        </div>
-        <div class="input-group">
-          <i class="ri-lock-password-line"></i>
-          <input type="password" id="login-pass" placeholder="Contraseña" required>
-        </div>
-        <button type="submit" class="btn-gold full-width">INGRESAR</button>
-        
-        <p class="switch-auth">¿No tenés cuenta? <span id="to-register">Registrate acá</span></p>
-      
-      </form>
-
-      <!-- Formulario Registro -->
-      <form id="form-register" class="card-glass hidden">
-        <h2>Crear Cuenta</h2>
-        <div class="input-group">
-          <i class="ri-user-line"></i>
-          <input type="text" id="reg-name" placeholder="Tu Nombre y Apellido" required>
-        </div>
-        <div class="input-group">
-          <i class="ri-whatsapp-line"></i>
-          <input type="tel" id="reg-phone" placeholder="Número de teléfono (Ej: 2645123456)" required>
-        </div>
-        <div class="input-group">
-          <i class="ri-mail-line"></i>
-          <input type="email" id="reg-email" placeholder="Correo electrónico" required>
-        </div>
-        <div class="input-group">
-          <i class="ri-lock-2-line"></i>
-          <input type="password" id="reg-pass" placeholder="Creá una contraseña (mín. 6 caracteres)" required>
-        </div>
-        <button type="submit" class="btn-gold full-width">REGISTRARME E INGRESAR</button>
-        <p class="switch-auth">¿Ya tenés cuenta? <span id="to-login">Iniciá sesión</span></p>
-      </form>
-    </section>
-
-    <!-- ================= 2. MENÚ PRINCIPAL (SERVICIOS) ================= -->
-    <section id="screen-services" class="screen">
-      <header class="top-bar">
-        <div>
-          <span class="greeting">Hola, <strong id="user-display-name">Cliente</strong></span>
-          <h2>Elegí tu estilo</h2>
-        </div>
-        <div class="header-actions">
-          <button id="btn-go-my-turns" class="icon-btn" title="Mis Turnos">
-            <i class="ri-calendar-check-line"></i>
+        <div class="auth-tabs" role="tablist">
+          <button id="tab-login" class="auth-tab active" type="button" role="tab" aria-selected="true">
+            Iniciar Sesión
           </button>
-          <button id="btn-logout-client" class="icon-btn" title="Salir">
-            <i class="ri-logout-box-r-line"></i>
+          <button id="tab-register" class="auth-tab" type="button" role="tab" aria-selected="false">
+            Crear Cuenta
           </button>
         </div>
-      </header>
 
-      <!-- Listado de servicios con imagen arriba y detalle + precio abajo -->
-      <div class="services-showcase-grid">
-        <div class="service-showcase-card" data-service="Corte de Pelo" data-price="6000">
-          <div class="service-card-media">
-            <img src="img/corte de peloo.jpg" alt="Corte de Pelo" loading="lazy">
-            <span class="service-duration-badge"><i class="ri-time-line"></i> 35 min</span>
+        <form id="login-form" class="auth-form active" novalidate>
+          <div class="input-group">
+            <label for="login-email">Correo electrónico</label>
+            <input
+              id="login-email"
+              type="email"
+              placeholder="cliente@correo.com"
+              autocomplete="email"
+              required
+            />
           </div>
-          <div class="service-card-body">
-            <div class="service-card-top">
-              <h3>Corte de Pelo</h3>
-              <span class="service-price" id="client-price-corte">$6.000</span>
-            </div>
-            <p>Fade, clásico, tijera o máquina con terminación prolija.</p>
+          <div class="input-group">
+            <label for="login-password">Contraseña</label>
+            <input
+              id="login-password"
+              type="password"
+              placeholder="••••••••"
+              autocomplete="current-password"
+              required
+            />
           </div>
-        </div>
+          <button type="submit" class="btn-primary btn-full">INGRESAR</button>
+        </form>
 
-        <div class="service-showcase-card" data-service="Corte + Barba" data-price="8000">
-          <div class="service-card-media">
-            <img src="img/corte+barba.jpg" alt="Corte + Barba" loading="lazy">
-            <span class="service-duration-badge"><i class="ri-time-line"></i> 45 min</span>
+        <form id="register-form" class="auth-form" novalidate>
+          <div class="input-group">
+            <label for="reg-name">Nombre y apellido</label>
+            <input
+              id="reg-name"
+              type="text"
+              placeholder="Ej: Martín Gómez"
+              autocomplete="name"
+              required
+            />
           </div>
-          <div class="service-card-body">
-            <div class="service-card-top">
-              <h3>Corte + Barba</h3>
-              <span class="service-price" id="client-price-barba">$8.000</span>
-            </div>
-            <p>Corte completo más perfilado de barba y toalla caliente.</p>
+          <div class="input-group">
+            <label for="reg-phone">Teléfono / WhatsApp</label>
+            <input
+              id="reg-phone"
+              type="tel"
+              placeholder="Ej: +54 9 264 555 0199"
+              autocomplete="tel"
+              required
+            />
           </div>
-        </div>
-
-        <div class="service-showcase-card" data-service="Color" data-price="12000">
-          <div class="service-card-media">
-            <img src="img/color.jpg" alt="Color" loading="lazy">
-            <span class="service-duration-badge"><i class="ri-time-line"></i> 60 min</span>
+          <div class="input-group">
+            <label for="reg-email">Correo electrónico</label>
+            <input
+              id="reg-email"
+              type="email"
+              placeholder="martin@correo.com"
+              autocomplete="email"
+              required
+            />
           </div>
-          <div class="service-card-body">
-            <div class="service-card-top">
-              <h3>Color</h3>
-              <span class="service-price" id="client-price-color">$12.000</span>
-            </div>
-            <p>Coloración global, fantasía o reflejos con cuidado capilar.</p>
+          <div class="input-group">
+            <label for="reg-password">Contraseña</label>
+            <input
+              id="reg-password"
+              type="password"
+              placeholder="Mínimo 6 caracteres"
+              autocomplete="new-password"
+              required
+            />
           </div>
-        </div>
-
-        <div class="service-showcase-card" data-service="Barba Sola" data-price="4000">
-          <div class="service-card-media">
-            <img src="img/barba.jpg" alt="Barba Sola" loading="lazy">
-            <span class="service-duration-badge"><i class="ri-time-line"></i> 25 min</span>
-          </div>
-          <div class="service-card-body">
-            <div class="service-card-top">
-              <h3>Barba Sola</h3>
-              <span class="service-price" id="client-price-barba-sola">$4.000</span>
-            </div>
-            <p>Recorte, rebaje y delineado a navaja con acabado limpio.</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Campo de especificación -->
-      <div class="card-glass mt-16">
-        <label for="cut-details" class="field-label">
-          <i class="ri-edit-2-line"></i> Especificá tu corte o color (Opcional)
-        </label>
-        <textarea id="cut-details" rows="3" placeholder="Ej: Degradé medio con navaja, arriba solo despuntar con tijera..."></textarea>
-      </div>
-
-      <!-- Botón flotante Siguiente -->
-      <button id="btn-next-to-booking" class="btn-floating hidden">
-        <span>SIGUIENTE • ELEGIR TURNO</span>
-        <i class="ri-arrow-right-line"></i>
-      </button>
-    </section>
-
-    <!-- ================= 3. RESERVA DE TURNOS ================= -->
-    <section id="screen-booking" class="screen">
-      <header class="top-bar">
-        <button id="btn-back-to-services" class="icon-btn"><i class="ri-arrow-left-line"></i></button>
-        <h2>Reservar Turno</h2>
-        <div style="width: 38px;"></div>
-      </header>
-
-      <!-- Resumen rápido -->
-      <div class="summary-pill">
-        <span id="booking-summary-service">Corte de Pelo</span>
-        <strong id="booking-summary-price">$6.000</strong>
-      </div>
-
-      <!-- Selección de Barbero -->
-      <div class="section-block">
-        <label class="field-label"><i class="ri-user-star-line"></i> 1. Elegí tu Barbero</label>
-        <div class="barbers-grid" id="barbers-list">
-          <div class="barber-chip selected" data-barber="Mateo (Master)">
-            <div class="avatar">M</div>
-            <span>Mateo</span>
-          </div>
-          <div class="barber-chip" data-barber="Lucas (Fade Pro)">
-            <div class="avatar">L</div>
-            <span>Lucas</span>
-          </div>
-          <div class="barber-chip" data-barber="Thiago (Barba)">
-            <div class="avatar">T</div>
-            <span>Thiago</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Calendario -->
-      <div class="section-block">
-        <label class="field-label" for="booking-date"><i class="ri-calendar-event-line"></i> 2. Seleccioná el Día</label>
-        <input type="date" id="booking-date" class="date-input">
-      </div>
-
-      <!-- Horarios Laborales (9-13 y 15-20) -->
-      <div class="section-block">
-        <label class="field-label"><i class="ri-time-line"></i> 3. Horarios Disponibles</label>
-        
-        <p class="shift-title">Turno Mañana (09:00 a 13:00)</p>
-        <div class="slots-grid" id="morning-slots"></div>
-
-        <p class="shift-title mt-12">Turno Tarde (15:00 a 20:00)</p>
-        <div class="slots-grid" id="afternoon-slots"></div>
-      </div>
-
-      <!-- Botón Siguiente hacia Mis Turnos -->
-      <button id="btn-confirm-booking" class="btn-gold full-width mt-16" disabled>
-        SIGUIENTE • CONFIRMAR TURNO
-      </button>
-    </section>
-
-    <!-- ================= 4. MIS TURNOS + CALENDARIO + MAPS + WHATSAPP ================= -->
-    <section id="screen-my-turns" class="screen">
-      <header class="top-bar">
-        <button id="btn-back-home" class="icon-btn"><i class="ri-home-4-line"></i></button>
-        <h2>Mis Turnos</h2>
-        <div style="width: 38px;"></div>
-      </header>
-
-      <!-- Contenedor de reservas (vigentes y pasadas con aviso) -->
-      <div id="active-booking-container"></div>
-
-      <!-- Ubicación Google Maps + Contacto WhatsApp en la parte inferior -->
-      <div class="location-footer card-glass">
-        <h3><i class="ri-map-pin-2-fill"></i> ¿Cómo llegar al local?</h3>
-        <p class="address-text">Av. Libertador Gral. San Martín 1420, San Juan</p>
-        
-        <div class="map-wrapper">
-          <iframe 
-            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3400.528458268456!2d-68.5363903!3d-31.5373215!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x968140281b05903b%3A0x8f881e67c9d2b0d8!2sSan%20Juan%2C%20Argentina!5e0!3m2!1ses!2sar!4v1700000000000" 
-            width="100%" height="150" style="border:0;" allowfullscreen="" loading="lazy">
-          </iframe>
-        </div>
-
-        <a href="https://wa.me/5492646226246?text=Hola!%20Tengo%20una%20consulta%20por%20mi%20turno%20en%20la%20barber%C3%ADa." 
-           target="_blank" class="btn-whatsapp full-width">
-          <i class="ri-whatsapp-fill"></i> CONTACTAR AL BARBERO POR WHATSAPP
-        </a>
+          <button type="submit" class="btn-primary btn-full">CREAR CUENTA Y ENTRAR</button>
+        </form>
       </div>
     </section>
 
-    <!-- ================= 5. PANEL ADMINISTRADOR (BARBERO) ================= -->
-    <section id="screen-admin" class="screen">
-      <header class="top-bar">
-        <div>
-          <span class="badge-admin">MODO BARBERO</span>
-          <h2>Agenda de Turnos</h2>
+    <!-- VISTA 2: CATÁLOGO DE SERVICIOS (CLIENTE) -->
+    <section id="services-view" class="view">
+      <header class="topbar">
+        <div class="topbar-brand">
+          <span class="topbar-badge">BG</span>
+          <div>
+            <span class="topbar-title">BLADE &amp; GOLD</span>
+            <span id="client-welcome" class="topbar-subtitle">Hola, Cliente</span>
+          </div>
         </div>
-        <button id="btn-logout-admin" class="icon-btn" title="Cerrar Sesión">
-          <i class="ri-logout-box-r-line"></i>
+        <div class="topbar-actions">
+          <button id="btn-my-bookings" class="btn-ghost" type="button">
+            Mis Turnos <span id="client-bookings-count" class="pill-count">0</span>
+          </button>
+          <button id="btn-logout-client" class="btn-icon" type="button" title="Cerrar sesión" aria-label="Cerrar sesión">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="container">
+        <div class="section-head">
+          <p class="eyebrow">PASO 1 DE 3</p>
+          <h2>Elegí tu servicio</h2>
+          <p class="section-desc">Seleccioná el trabajo que querés realizarte hoy.</p>
+        </div>
+
+        <div id="services-grid" class="services-grid">
+          <article class="service-card" data-service="Corte de Pelo">
+            <div class="service-media">
+              <img src="img/corte de peloo.jpg" alt="Corte de Pelo" loading="lazy" />
+              <span class="service-duration">40 min</span>
+            </div>
+            <div class="service-body">
+              <div class="service-top">
+                <h3>Corte de Pelo</h3>
+                <span class="service-price" data-price-for="Corte de Pelo">$8.500</span>
+              </div>
+              <p>Asesoramiento de visagismo, degradé o corte clásico a tijera y lavado refrescante.</p>
+              <button class="btn-primary btn-select-service" type="button" data-service="Corte de Pelo">
+                Seleccionar
+              </button>
+            </div>
+          </article>
+
+          <article class="service-card" data-service="Corte + Barba">
+            <div class="service-media">
+              <img src="img/corte+barba.jpg" alt="Corte y Barba" loading="lazy" />
+              <span class="service-duration">60 min</span>
+            </div>
+            <div class="service-body">
+              <div class="service-top">
+                <h3>Corte + Barba</h3>
+                <span class="service-price" data-price-for="Corte + Barba">$12.000</span>
+              </div>
+              <p>Combo completo de corte personalizado más perfilado de barba con toalla caliente y bálsamo.</p>
+              <button class="btn-primary btn-select-service" type="button" data-service="Corte + Barba">
+                Seleccionar
+              </button>
+            </div>
+          </article>
+
+          <article class="service-card" data-service="Color">
+            <div class="service-media">
+              <img src="img/color.jpg" alt="Color y Tintura" loading="lazy" />
+              <span class="service-duration">75 min</span>
+            </div>
+            <div class="service-body">
+              <div class="service-top">
+                <h3>Color</h3>
+                <span class="service-price" data-price-for="Color">$16.500</span>
+              </div>
+              <p>Coloración global, cobertura de canas o reflejos controlados con tratamiento protector capilar.</p>
+              <button class="btn-primary btn-select-service" type="button" data-service="Color">
+                Seleccionar
+              </button>
+            </div>
+          </article>
+
+          <article class="service-card" data-service="Barba">
+            <div class="service-media">
+              <img src="img/barba.jpg" alt="Arreglo de Barba" loading="lazy" />
+              <span class="service-duration">30 min</span>
+            </div>
+            <div class="service-body">
+              <div class="service-top">
+                <h3>Barba</h3>
+                <span class="service-price" data-price-for="Barba">$6.000</span>
+              </div>
+              <p>Ritual con toalla caliente, navaja de precisión, perfilado limpio e hidratación con aceite.</p>
+              <button class="btn-primary btn-select-service" type="button" data-service="Barba">
+                Seleccionar
+              </button>
+            </div>
+          </article>
+        </div>
+      </main>
+    </section>
+
+    <!-- VISTA 3: RESERVA (BARBERO, DÍA Y HORARIO) -->
+    <section id="booking-view" class="view">
+      <header class="topbar">
+        <button id="btn-back-services" class="btn-ghost" type="button">
+          ← Servicios
+        </button>
+        <div class="topbar-brand compact">
+          <span class="topbar-title">RESERVAR TURNO</span>
+        </div>
+        <button id="btn-my-bookings-2" class="btn-ghost" type="button">
+          Mis Turnos
         </button>
       </header>
 
-      <!-- Métricas rápidas -->
-      <div class="admin-stats">
-        <div class="stat-box">
-          <span id="stat-total-turns">0</span>
-          <small>Turnos Vigentes</small>
-        </div>
-        <div class="stat-box">
-          <span id="stat-total-money">$0</span>
-          <small>Caja Estimada</small>
-        </div>
-      </div>
-
-      <!-- Gestión de precios de servicios (sincronizado con clientes) -->
-      <div class="section-block">
-        <label class="field-label"><i class="ri-price-tag-3-line"></i> Precios de Servicios (Clientes)</label>
-        <div class="services-list" id="admin-services-pricing">
-          <div class="service-card admin-service-card">
-            <div class="service-icon"><i class="ri-scissors-cut-line"></i></div>
-            <div class="service-info">
-              <h3>Corte de Pelo</h3>
-              <p>Fade, clásico, tijera o máquina • 35 min</p>
-            </div>
-            <div class="admin-price-right">
-              <span class="service-price" id="admin-price-corte">$6.000</span>
-              <button type="button" class="btn-edit-price" onclick="editServicePrice('corte')">
-                <i class="ri-pencil-line"></i> Modificar
-              </button>
-            </div>
+      <main class="container booking-layout">
+        <div class="selected-service-banner">
+          <div>
+            <span class="eyebrow">SERVICIO ELEGIDO</span>
+            <h2 id="summary-service-name">Corte de Pelo</h2>
           </div>
-
-          <div class="service-card admin-service-card">
-            <div class="service-icon"><i class="ri-vip-crown-line"></i></div>
-            <div class="service-info">
-              <h3>Corte + Barba</h3>
-              <p>Corte completo + perfilado y toalla caliente • 45 min</p>
-            </div>
-            <div class="admin-price-right">
-              <span class="service-price" id="admin-price-barba">$8.000</span>
-              <button type="button" class="btn-edit-price" onclick="editServicePrice('barba')">
-                <i class="ri-pencil-line"></i> Modificar
-              </button>
-            </div>
-          </div>
-
-          <div class="service-card admin-service-card">
-            <div class="service-icon"><i class="ri-palette-line"></i></div>
-            <div class="service-info">
-              <h3>Color</h3>
-              <p>Coloración global, fantasía o reflejos • 60 min</p>
-            </div>
-            <div class="admin-price-right">
-              <span class="service-price" id="admin-price-color">$12.000</span>
-              <button type="button" class="btn-edit-price" onclick="editServicePrice('color')">
-                <i class="ri-pencil-line"></i> Modificar
-              </button>
-            </div>
-          </div>
-
-          <div class="service-card admin-service-card">
-            <div class="service-icon"><i class="ri-user-smile-line"></i></div>
-            <div class="service-info">
-              <h3>Barba Sola</h3>
-              <p>Recorte, rebaje y delineado a navaja • 25 min</p>
-            </div>
-            <div class="admin-price-right">
-              <span class="service-price" id="admin-price-barba-sola">$4.000</span>
-              <button type="button" class="btn-edit-price" onclick="editServicePrice('barbaSola')">
-                <i class="ri-pencil-line"></i> Modificar
-              </button>
-            </div>
+          <div class="summary-meta">
+            <span id="summary-service-duration">40 min</span>
+            <strong id="summary-service-price">$8.500</strong>
           </div>
         </div>
-      </div>
 
-      <!-- Disponibilidad de barberos en tiempo real -->
-      <div class="section-block">
-        <label class="field-label"><i class="ri-user-settings-line"></i> Disponibilidad de Barberos</label>
-        <div id="admin-barbers-availability" class="admin-list"></div>
-      </div>
-
-      <!-- Filtros por día de la semana y por barbero -->
-      <div class="filter-bar" style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-        <select id="admin-filter-day" class="date-input">
-          <option value="ALL">Todos los días</option>
-          <option value="1">Lunes</option>
-          <option value="2">Martes</option>
-          <option value="3">Miércoles</option>
-          <option value="4">Jueves</option>
-          <option value="5">Viernes</option>
-          <option value="6">Sábado</option>
-        </select>
-
-        <select id="admin-filter-barber" class="date-input">
-          <option value="ALL">Todos los barberos</option>
-          <option value="Mateo (Master)">Mateo (Master)</option>
-          <option value="Lucas (Fade Pro)">Lucas (Fade Pro)</option>
-          <option value="Thiago (Barba)">Thiago (Barba)</option>
-        </select>
-      </div>
-
-      <!-- Lista de turnos vigentes -->
-      <div id="admin-bookings-list" class="admin-list"></div>
-
-      <!-- Historial colapsable de turnos pasados por día de lunes a sábado -->
-      <details id="admin-history-details" class="history-details mt-16">
-        <summary class="history-summary">
-          <span><i class="ri-history-line"></i> Historial / Turnos Pasados</span>
-          <span id="history-count-badge" class="history-badge">0</span>
-        </summary>
-
-        <div class="history-body">
-          <div class="filter-bar mt-12">
-            <select id="history-filter-day" class="date-input">
-              <option value="ALL">Todos los días (Lun a Sáb)</option>
-              <option value="1">Lunes</option>
-              <option value="2">Martes</option>
-              <option value="3">Miércoles</option>
-              <option value="4">Jueves</option>
-              <option value="5">Viernes</option>
-              <option value="6">Sábado</option>
-            </select>
-          </div>
-
-          <div id="admin-history-list" class="admin-list"></div>
+        <div class="booking-step">
+          <h3>1. Elegí tu barbero</h3>
+          <div id="barbers-list" class="barbers-grid"></div>
         </div>
-      </details>
+
+        <div class="booking-step">
+          <h3>2. Elegí el día</h3>
+          <div id="days-strip" class="days-strip" role="listbox" aria-label="Días disponibles"></div>
+        </div>
+
+        <div class="booking-step">
+          <h3>3. Elegí el horario</h3>
+          <div id="slots-grid" class="slots-grid"></div>
+        </div>
+
+        <div class="confirm-bar">
+          <div id="selection-preview" class="selection-preview">
+            Completá barbero, día y horario para confirmar.
+          </div>
+          <button id="btn-confirm-booking" class="btn-primary" type="button" disabled>
+            CONFIRMAR TURNO
+          </button>
+        </div>
+      </main>
     </section>
 
+    <!-- VISTA 4: MIS TURNOS (CLIENTE) -->
+    <section id="my-bookings-view" class="view">
+      <header class="topbar">
+        <button id="btn-back-from-my" class="btn-ghost" type="button">
+          ← Volver
+        </button>
+        <div class="topbar-brand compact">
+          <span class="topbar-title">MIS TURNOS</span>
+        </div>
+        <button id="btn-logout-client-2" class="btn-icon" type="button" title="Cerrar sesión" aria-label="Cerrar sesión">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+        </button>
+      </header>
+
+      <main class="container">
+        <div class="section-head">
+          <p class="eyebrow">TU AGENDA PERSONAL</p>
+          <h2>Turnos reservados</h2>
+          <p class="section-desc">Recordá llegar 5 minutos antes. Podés cancelar hasta 2 horas antes.</p>
+        </div>
+
+        <div id="client-bookings-list" class="bookings-list"></div>
+
+        <footer class="shop-location-footer">
+          <div class="shop-location-card">
+            <div class="shop-location-header">
+              <div>
+                <p class="eyebrow">UBICACIÓN DEL LOCAL</p>
+                <h3>BLADE &amp; GOLD Barbería</h3>
+                <p id="shop-address-text" class="shop-address-text">
+                  Av. Ignacio de la Roza Oeste 1240, San Juan, Argentina
+                </p>
+              </div>
+              <a
+                id="btn-open-maps"
+                class="btn-ghost btn-sm"
+                href="https://www.google.com/maps/search/?api=1&query=Av.+Ignacio+de+la+Roza+Oeste+1240,+San+Juan,+Argentina"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Abrir en Maps
+              </a>
+            </div>
+            <div class="shop-map-frame">
+              <iframe
+                id="shop-map-iframe"
+                title="Ubicación de BLADE & GOLD Barbería"
+                src="https://www.google.com/maps?q=Av.%20Ignacio%20de%20la%20Roza%20Oeste%201240,%20San%20Juan,%20Argentina&output=embed"
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+              ></iframe>
+            </div>
+          </div>
+        </footer>
+      </main>
+    </section>
+
+    <!-- VISTA 5: PANEL ADMINISTRADOR (BARBERO) -->
+    <section id="admin-view" class="view">
+      <header class="topbar admin-topbar">
+        <div class="topbar-brand">
+          <span class="topbar-badge gold">ADMIN</span>
+          <div>
+            <span class="topbar-title">MODO BARBERO</span>
+            <span class="topbar-subtitle">Agenda de Turnos</span>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="btn-logout-admin" class="btn-ghost" type="button">
+            Salir
+          </button>
+        </div>
+      </header>
+
+      <main class="container">
+        <div class="admin-stats">
+          <div class="stat-card">
+            <span class="stat-label">Turnos totales</span>
+            <strong id="stat-total" class="stat-value">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Turnos hoy</span>
+            <strong id="stat-today" class="stat-value">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Caja estimada</span>
+            <strong id="stat-revenue" class="stat-value">$0</strong>
+          </div>
+        </div>
+
+        <section class="admin-prices-panel" aria-label="Configuración de precios y barberos">
+          <div class="admin-panel-head">
+            <div>
+              <p class="eyebrow">CONFIGURACIÓN EN VIVO</p>
+              <h3>Precios de servicios y disponibilidad</h3>
+            </div>
+            <button id="btn-save-prices" class="btn-primary btn-sm" type="button">
+              GUARDAR CAMBIOS
+            </button>
+          </div>
+
+          <div id="admin-prices-grid" class="admin-prices-grid">
+            <div class="price-edit-card">
+              <label for="price-input-corte">Corte de Pelo</label>
+              <div class="price-input-wrap">
+                <span>$</span>
+                <input id="price-input-corte" type="number" min="0" step="100" data-service-price="Corte de Pelo" />
+              </div>
+            </div>
+
+            <div class="price-edit-card">
+              <label for="price-input-combo">Corte + Barba</label>
+              <div class="price-input-wrap">
+                <span>$</span>
+                <input id="price-input-combo" type="number" min="0" step="100" data-service-price="Corte + Barba" />
+              </div>
+            </div>
+
+            <div class="price-edit-card">
+              <label for="price-input-color">Color</label>
+              <div class="price-input-wrap">
+                <span>$</span>
+                <input id="price-input-color" type="number" min="0" step="100" data-service-price="Color" />
+              </div>
+            </div>
+
+            <div class="price-edit-card">
+              <label for="price-input-barba">Barba</label>
+              <div class="price-input-wrap">
+                <span>$</span>
+                <input id="price-input-barba" type="number" min="0" step="100" data-service-price="Barba" />
+              </div>
+            </div>
+          </div>
+
+          <div id="admin-barbers-availability" class="admin-barbers-availability"></div>
+        </section>
+
+        <div class="admin-filters">
+          <button class="filter-chip active" type="button" data-filter="ALL">Todos</button>
+          <button class="filter-chip" type="button" data-filter="Mateo">Mateo</button>
+          <button class="filter-chip" type="button" data-filter="Thiago">Thiago</button>
+          <button class="filter-chip" type="button" data-filter="Lucas">Lucas</button>
+        </div>
+
+        <div id="admin-bookings-list" class="bookings-list"></div>
+
+        <section class="admin-history-section" aria-label="Historial por día">
+          <button
+            id="btn-toggle-history"
+            class="history-toggle-btn"
+            type="button"
+            aria-expanded="false"
+            aria-controls="admin-history-panel"
+          >
+            <div>
+              <p class="eyebrow">REGISTRO SEMANAL</p>
+              <h3>Historial por día (Lunes a Sábado)</h3>
+            </div>
+            <span id="history-toggle-label" class="history-toggle-label">Ver historial</span>
+          </button>
+
+          <div id="admin-history-panel" class="admin-history-panel" hidden>
+            <div id="admin-weekday-tabs" class="weekday-tabs" role="tablist" aria-label="Días de la semana"></div>
+            <div id="admin-history-day-content" class="admin-history-day-content"></div>
+          </div>
+        </section>
+      </main>
+    </section>
   </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Firebase SDK (Compat v10) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <!-- App Script -->
   <script src="app.js"></script>
 </body>
 </html>

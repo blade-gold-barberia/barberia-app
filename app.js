@@ -11,1014 +11,1047 @@ firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.firestore();
 
-// ================= ESTADO Y DATOS INICIALES =================
+// Correo del administrador / barbero principal
 const ADMIN_EMAIL = "admin@barberia.com";
+const SHOP_WHATSAPP_PHONE = "5492646226246";
+const SHOP_ADDRESS = "Av. Ignacio de la Roza Oeste 1240, San Juan, Argentina";
 
-// Bloques de 40 minutos dentro del horario laboral (09:00-13:00 y 15:00-20:00)
-const MORNING_SLOTS = ["09:00", "09:40", "10:20", "11:00", "11:40", "12:20"];
-const AFTERNOON_SLOTS = ["15:00", "15:40", "16:20", "17:00", "17:40", "18:20", "19:00", "19:40"];
-
-// Duración estimada por servicio en minutos (para calendario del cliente y cierre automático)
-const SERVICE_DURATIONS = {
-  "Corte de Pelo": 35,
-  "Corte + Barba": 45,
-  "Color": 60,
-  "Barba Sola": 25
+// Catálogo base de servicios
+const SERVICES = {
+  "Corte de Pelo": { price: 8500, duration: 40 },
+  "Corte + Barba": { price: 12000, duration: 60 },
+  "Color": { price: 16500, duration: 75 },
+  "Barba": { price: 6000, duration: 30 }
 };
 
-// Precios dinámicos de servicios (sincronizados con Firestore)
-const SERVICES_META = {
-  corte: {
-    key: "corte",
-    serviceName: "Corte de Pelo",
-    defaultPrice: 6000,
-    clientPriceId: "client-price-corte",
-    adminPriceId: "admin-price-corte"
-  },
-  barba: {
-    key: "barba",
-    serviceName: "Corte + Barba",
-    defaultPrice: 8000,
-    clientPriceId: "client-price-barba",
-    adminPriceId: "admin-price-barba"
-  },
-  color: {
-    key: "color",
-    serviceName: "Color",
-    defaultPrice: 12000,
-    clientPriceId: "client-price-color",
-    adminPriceId: "admin-price-color"
-  },
-  barbaSola: {
-    key: "barbaSola",
-    serviceName: "Barba Sola",
-    defaultPrice: 4000,
-    clientPriceId: "client-price-barba-sola",
-    adminPriceId: "admin-price-barba-sola"
-  }
-};
+// Barberos base
+const DEFAULT_BARBERS = [
+  { id: "mateo", name: "Mateo", role: "Master Barber • Fade & Clásicos", active: true },
+  { id: "thiago", name: "Thiago", role: "Especialista en Barba y Navaja", active: true },
+  { id: "Lucas", name: "Lucas", role: "Colorimetría y Estilo Urbano", active: true }
+];
 
-let servicePrices = {
-  corte: SERVICES_META.corte.defaultPrice,
-  barba: SERVICES_META.barba.defaultPrice,
-  color: SERVICES_META.color.defaultPrice,
-  barbaSola: SERVICES_META.barbaSola.defaultPrice
-};
+const TIME_SLOTS = [
+  "09:00", "09:45", "10:30", "11:15", "12:00",
+  "16:00", "16:45", "17:30", "18:15", "19:00", "19:45"
+];
 
-function formatARS(amount) {
-  return `$${Number(amount || 0).toLocaleString("es-AR")}`;
-}
+const WEEKDAYS_MON_TO_SAT = [
+  { index: 1, label: "Lunes" },
+  { index: 2, label: "Martes" },
+  { index: 3, label: "Miércoles" },
+  { index: 4, label: "Jueves" },
+  { index: 5, label: "Viernes" },
+  { index: 6, label: "Sábado" }
+];
 
-function getServiceMetaByName(serviceName) {
-  return Object.values(SERVICES_META).find(meta => meta.serviceName === serviceName) || null;
-}
-
-function getServicePriceByName(serviceName) {
-  const meta = getServiceMetaByName(serviceName);
-  if (!meta) return 0;
-  return Number(servicePrices[meta.key]) || meta.defaultPrice;
-}
-
-function applyServicePricesToUI() {
-  Object.values(SERVICES_META).forEach(meta => {
-    const price = Number(servicePrices[meta.key]) || meta.defaultPrice;
-
-    const clientPriceEl = document.getElementById(meta.clientPriceId);
-    if (clientPriceEl) clientPriceEl.textContent = formatARS(price);
-
-    const adminPriceEl = document.getElementById(meta.adminPriceId);
-    if (adminPriceEl) adminPriceEl.textContent = formatARS(price);
-
-    const serviceCard = document.querySelector(`.service-showcase-card[data-service="${meta.serviceName}"]`);
-    if (serviceCard) {
-      serviceCard.dataset.price = String(price);
-      if (serviceCard.classList.contains("selected") && draftBooking.service === meta.serviceName) {
-        draftBooking.price = price;
-      }
-    }
-  });
-
-  if (draftBooking.service) {
-    const updatedPrice = getServicePriceByName(draftBooking.service);
-    draftBooking.price = updatedPrice;
-    const summaryPriceEl = document.getElementById("booking-summary-price");
-    if (summaryPriceEl) summaryPriceEl.textContent = formatARS(updatedPrice);
-  }
-}
-
-window.editServicePrice = function(serviceKey) {
-  const meta = SERVICES_META[serviceKey];
-  if (!meta) return;
-
-  const currentPrice = Number(servicePrices[serviceKey]) || meta.defaultPrice;
-  const input = prompt(`Nuevo precio para "${meta.serviceName}" (en pesos):`, String(currentPrice));
-  if (input === null) return;
-
-  const normalized = Number(String(input).replace(/[^\d]/g, ""));
-  if (!Number.isFinite(normalized) || normalized <= 0) {
-    alert("Ingresá un precio válido mayor a $0.");
-    return;
-  }
-
-  db.collection("services").doc("prices").set({
-    [serviceKey]: normalized
-  }, { merge: true }).catch((error) => {
-    console.error("Error al actualizar el precio en Firestore:", error);
-    alert("No se pudo guardar el precio en Firestore.");
-  });
-};
-
-db.collection("services").doc("prices").onSnapshot((doc) => {
-  servicePrices = {
-    corte: SERVICES_META.corte.defaultPrice,
-    barba: SERVICES_META.barba.defaultPrice,
-    color: SERVICES_META.color.defaultPrice,
-    barbaSola: SERVICES_META.barbaSola.defaultPrice
-  };
-
-  if (doc.exists) {
-    const data = doc.data() || {};
-    Object.values(SERVICES_META).forEach(meta => {
-      if (typeof data[meta.key] === "number" && data[meta.key] > 0) {
-        servicePrices[meta.key] = data[meta.key];
-      }
-    });
-  }
-
-  applyServicePricesToUI();
-});
-
+// Estado global en memoria sincronizado con Firestore
 let currentUser = null;
+let currentUserProfile = null;
 let bookingsDB = [];
-let authInitialized = false;
+let barbersDB = DEFAULT_BARBERS.map(b => ({ ...b }));
+let adminFilter = "ALL";
+let selectedHistoryWeekday = 1;
+let isHistoryOpen = false;
+let previousView = "services-view";
 
-// Estado temporal de reserva
+let unsubscribeBookings = null;
+let unsubscribeServices = null;
+let unsubscribeBarbers = null;
+
 let draftBooking = {
   service: null,
   price: 0,
-  notes: "",
-  barber: "Mateo (Master)",
-  date: "",
-  time: ""
+  duration: 0,
+  barber: null,
+  date: null,
+  time: null
 };
 
-// ================= UTILIDADES DE FECHA, TELÉFONO Y CALENDARIO =================
-const WEEKDAY_NAMES = {
-  0: "Domingo",
-  1: "Lunes",
-  2: "Martes",
-  3: "Miércoles",
-  4: "Jueves",
-  5: "Viernes",
-  6: "Sábado"
-};
+// Helpers de formato y fechas
+function formatMoney(amount) {
+  return "$" + Number(amount || 0).toLocaleString("es-AR");
+}
+
+function showToast(message) {
+  const toast = document.getElementById("toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => {
+    toast.classList.remove("show");
+  }, 2600);
+}
 
 function getTodayISO() {
   const now = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
-function getWeekdayFromISO(dateStr) {
-  if (!dateStr) return null;
-  const parts = dateStr.split("-");
-  if (parts.length !== 3) return null;
-  const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-  return Number.isNaN(d.getTime()) ? null : d.getDay();
-}
+function getUpcomingDays(count = 10) {
+  const days = [];
+  const dayNames = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+  const monthNames = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  const base = new Date();
 
-function getBookingDateTime(dateStr, timeStr) {
-  if (!dateStr || !timeStr) return null;
-  const dParts = dateStr.split("-").map(Number);
-  const tParts = timeStr.split(":").map(Number);
-  if (dParts.length !== 3 || tParts.length < 2) return null;
-  const dt = new Date(dParts[0], dParts[1] - 1, dParts[2], tParts[0], tParts[1], 0);
-  return Number.isNaN(dt.getTime()) ? null : dt;
-}
-
-// Considera vigente un turno mientras no haya terminado su duración estimada
-function isBookingUpcoming(booking) {
-  const start = getBookingDateTime(booking.date, booking.time);
-  if (!start) return true;
-  const durationMin = SERVICE_DURATIONS[booking.service] || 40;
-  const end = new Date(start.getTime() + durationMin * 60000);
-  return end.getTime() > Date.now();
-}
-
-function formatReadableDate(dateStr) {
-  if (!dateStr) return "";
-  const parts = dateStr.split("-");
-  if (parts.length !== 3) return dateStr;
-  const dayNum = getWeekdayFromISO(dateStr);
-  const dayName = dayNum !== null ? `${WEEKDAY_NAMES[dayNum]} ` : "";
-  return `${dayName}${parts[2]}/${parts[1]}/${parts[0]}`;
-}
-
-function normalizePhoneAR(rawPhone) {
-  let digits = String(rawPhone || "").replace(/\D/g, "");
-  if (!digits) return "";
-  if (digits.startsWith("0")) digits = digits.slice(1);
-  if (digits.startsWith("549")) return digits;
-  if (digits.startsWith("54")) return `549${digits.slice(2)}`;
-  return `549${digits}`;
-}
-
-function getAuthErrorMessage(error) {
-  const code = error && error.code ? error.code : "";
-  switch (code) {
-    case "auth/email-already-in-use":
-      return "Este correo ya está registrado. Iniciá sesión.";
-    case "auth/invalid-email":
-      return "Ingresá un correo electrónico válido.";
-    case "auth/weak-password":
-      return "La contraseña debe tener al menos 6 caracteres.";
-    case "auth/user-not-found":
-    case "auth/wrong-password":
-    case "auth/invalid-credential":
-      return "Correo o contraseña incorrectos.";
-    case "auth/network-request-failed":
-      return "Sin conexión a internet. Revisá tu red e intentá de nuevo.";
-    default:
-      return "No se pudo completar la autenticación. Revisá tus datos.";
+  for (let i = 0; i < count; i++) {
+    const d = new Date(base);
+    d.setDate(base.getDate() + i);
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    days.push({
+      iso,
+      dayName: i === 0 ? "Hoy" : dayNames[d.getDay()],
+      dayNum: `${d.getDate()} ${monthNames[d.getMonth()]}`
+    });
   }
+  return days;
 }
 
-// Genera enlace directo a Google Calendar (Android / Web)
-function buildGoogleCalendarUrl(booking) {
-  const start = getBookingDateTime(booking.date, booking.time);
-  if (!start) return "#";
-  const durationMin = SERVICE_DURATIONS[booking.service] || 40;
-  const end = new Date(start.getTime() + durationMin * 60000);
-
-  const toGCalStamp = (d) => {
-    const pad = (n) => String(n).padStart(2, "0");
-    return (
-      `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T` +
-      `${pad(d.getHours())}${pad(d.getMinutes())}00`
-    );
-  };
-
-  const title = encodeURIComponent(`Turno Barbería: ${booking.service} - BLADE & GOLD`);
-  const details = encodeURIComponent(
-    `Servicio: ${booking.service}\nBarbero: ${booking.barber}\nDetalle: ${booking.notes || "Sin especificaciones"}`
-  );
-  const location = encodeURIComponent("Av. Libertador Gral. San Martín 1420, San Juan");
-  const dates = `${toGCalStamp(start)}/${toGCalStamp(end)}`;
-
-  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}&details=${details}&location=${location}`;
-}
-
-// Descarga archivo .ics con doble alarma automática: 24 horas antes y 2 horas antes
-window.downloadBookingICS = function(bookingId) {
-  const booking = bookingsDB.find(b => b.id === bookingId);
-  if (!booking) return;
-
-  const start = getBookingDateTime(booking.date, booking.time);
-  if (!start) return;
-  const durationMin = SERVICE_DURATIONS[booking.service] || 40;
-  const end = new Date(start.getTime() + durationMin * 60000);
-
-  const pad = (n) => String(n).padStart(2, "0");
-  const formatLocalICS = (d) => (
-    `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T` +
-    `${pad(d.getHours())}${pad(d.getMinutes())}00`
-  );
-
-  const nowStamp = formatLocalICS(new Date());
-  const icsLines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//BLADE & GOLD//Barber Studio//ES",
-    "CALSCALE:GREGORIAN",
-    "BEGIN:VEVENT",
-    `UID:blade-gold-${booking.id}@barberia.app`,
-    `DTSTAMP:${nowStamp}`,
-    `DTSTART:${formatLocalICS(start)}`,
-    `DTEND:${formatLocalICS(end)}`,
-    `SUMMARY:Turno Barberia: ${booking.service}`,
-    `DESCRIPTION:Servicio: ${booking.service} | Barbero: ${booking.barber} | Detalle: ${booking.notes || "Sin notas"}`,
-    "LOCATION:Av. Libertador Gral. San Martin 1420\\, San Juan",
-    "BEGIN:VALARM",
-    "TRIGGER:-P1D",
-    "ACTION:DISPLAY",
-    `DESCRIPTION:Recordatorio: Manana tenes turno de ${booking.service} a las ${booking.time} hs en Blade & Gold`,
-    "END:VALARM",
-    "BEGIN:VALARM",
-    "TRIGGER:-PT2H",
-    "ACTION:DISPLAY",
-    `DESCRIPTION:Recordatorio: En 2 horas tenes turno de ${booking.service} (${booking.time} hs) en Blade & Gold`,
-    "END:VALARM",
-    "END:VEVENT",
-    "END:VCALENDAR"
-  ].join("\r\n");
-
-  const blob = new Blob([icsLines], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `turno-blade-gold-${booking.date}.ics`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-};
-
-// ================= UTILIDADES DE PANTALLAS =================
-function showScreen(screenId) {
-  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
-  document.getElementById(screenId).classList.add("active");
-  window.scrollTo(0, 0);
-}
-
-// ================= 1. LÓGICA DE LOGIN Y REGISTRO (FIREBASE AUTH + FIRESTORE) =================
-const formLogin = document.getElementById("form-login");
-const formRegister = document.getElementById("form-register");
-
-document.getElementById("to-register").addEventListener("click", () => {
-  formLogin.classList.add("hidden");
-  formRegister.classList.remove("hidden");
-});
-
-document.getElementById("to-login").addEventListener("click", () => {
-  formRegister.classList.add("hidden");
-  formLogin.classList.remove("hidden");
-});
-
-// Registro de nuevo cliente con Firebase Auth + perfil en Firestore
-formRegister.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const name = document.getElementById("reg-name").value.trim();
-  const phone = document.getElementById("reg-phone").value.trim();
-  const email = document.getElementById("reg-email").value.trim().toLowerCase();
-  const pass = document.getElementById("reg-pass").value;
-
-  try {
-    const cred = await auth.createUserWithEmailAndPassword(email, pass);
-    const uid = cred.user.uid;
-    const role = email === ADMIN_EMAIL ? "admin" : "client";
-
-    const profile = {
-      uid,
-      name,
-      phone,
-      email,
-      role
-    };
-
-    await db.collection("users").doc(uid).set(profile, { merge: true });
-    await cred.user.updateProfile({ displayName: name });
-
-    currentUser = profile;
-    if (currentUser.role === "admin") initAdminPanel();
-    else initClientHome();
-  } catch (error) {
-    console.error("Error al registrar usuario:", error);
-    alert(getAuthErrorMessage(error));
-  }
-});
-
-// Inicio de sesión con Firebase Auth
-formLogin.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const email = document.getElementById("login-email").value.trim().toLowerCase();
-  const pass = document.getElementById("login-pass").value;
-
-  try {
-    await auth.signInWithEmailAndPassword(email, pass);
-  } catch (error) {
-    console.error("Error al iniciar sesión:", error);
-    alert(getAuthErrorMessage(error));
-  }
-});
-
-function logout() {
-  auth.signOut().catch((error) => {
-    console.error("Error al cerrar sesión:", error);
-    currentUser = null;
-    showScreen("screen-auth");
+function formatReadableDate(isoDate) {
+  if (!isoDate) return "";
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dateObj = new Date(y, m - 1, d);
+  return dateObj.toLocaleDateString("es-AR", {
+    weekday: "short",
+    day: "numeric",
+    month: "short"
   });
 }
 
-document.getElementById("btn-logout-client").addEventListener("click", logout);
-document.getElementById("btn-logout-admin").addEventListener("click", logout);
+function getWeekdayIndexFromISO(isoDate) {
+  if (!isoDate) return -1;
+  const [y, m, d] = isoDate.split("-").map(Number);
+  return new Date(y, m - 1, d).getDay();
+}
 
-// Escucha cambios de sesión en Firebase Authentication
-auth.onAuthStateChanged(async (firebaseUser) => {
-  if (!firebaseUser) {
-    currentUser = null;
-    if (authInitialized) {
-      showScreen("screen-auth");
+function getBookingStartDate(booking) {
+  if (!booking?.date || !booking?.time) return null;
+  const [y, m, d] = booking.date.split("-").map(Number);
+  const [hh, mm] = booking.time.split(":").map(Number);
+  return new Date(y, m - 1, d, hh || 0, mm || 0, 0, 0);
+}
+
+function isBookingPast(booking) {
+  const start = getBookingStartDate(booking);
+  if (!start || Number.isNaN(start.getTime())) return false;
+  const durationMs = Number(booking.duration || 30) * 60 * 1000;
+  return Date.now() >= start.getTime() + durationMs;
+}
+
+function isBookingUpcoming(booking) {
+  return !isBookingPast(booking);
+}
+
+function buildGoogleCalendarUrl(booking) {
+  const start = getBookingStartDate(booking);
+  if (!start || Number.isNaN(start.getTime())) return "#";
+  const durationMs = Number(booking.duration || 40) * 60 * 1000;
+  const end = new Date(start.getTime() + durationMs);
+
+  const pad = n => String(n).padStart(2, "0");
+  const toGCalString = dt =>
+    `${dt.getFullYear()}${pad(dt.getMonth() + 1)}${pad(dt.getDate())}T${pad(dt.getHours())}${pad(dt.getMinutes())}00`;
+
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: `Turno Barbería: ${booking.service} con ${booking.barber}`,
+    dates: `${toGCalString(start)}/${toGCalString(end)}`,
+    details: `Servicio: ${booking.service} (${booking.duration} min) - Barbero: ${booking.barber}`,
+    location: SHOP_ADDRESS
+  });
+
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+function buildWhatsAppReminderUrl(booking) {
+  const cleanPhone = String(booking.clientPhone || SHOP_WHATSAPP_PHONE).replace(/\D/g, "");
+  const dateLabel = formatReadableDate(booking.date);
+  const text = `Hola ${booking.clientName || ""}! Te recordamos tu turno en BLADE & GOLD: ${booking.service} con ${booking.barber} el ${dateLabel} a las ${booking.time} hs. Dirección: ${SHOP_ADDRESS}.`;
+  return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`;
+}
+
+// Navegación entre vistas
+function showView(viewId) {
+  const currentActive = document.querySelector(".view.active");
+  if (currentActive && currentActive.id !== viewId && currentActive.id !== "auth-view") {
+    previousView = currentActive.id;
+  }
+
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  const target = document.getElementById(viewId);
+  if (target) target.classList.add("active");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function isAdminUser(user) {
+  return Boolean(user && user.email && user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase());
+}
+
+// Sincronización con Firestore
+function startRealtimeListeners(user) {
+  stopRealtimeListeners();
+
+  unsubscribeServices = db.collection("services").onSnapshot(
+    snapshot => {
+      snapshot.forEach(doc => {
+        const data = doc.data();
+        const serviceName = data.name || doc.id;
+        if (SERVICES[serviceName] && typeof data.price === "number") {
+          SERVICES[serviceName].price = data.price;
+        }
+      });
+      renderServicePricesUI();
+      if (draftBooking.service && SERVICES[draftBooking.service]) {
+        draftBooking.price = SERVICES[draftBooking.service].price;
+        document.getElementById("summary-service-price").textContent = formatMoney(draftBooking.price);
+        updateSelectionPreview();
+      }
+      renderAdminBookings();
+    },
+    err => console.error("Error escuchando servicios:", err)
+  );
+
+  unsubscribeBarbers = db.collection("barbers").onSnapshot(
+    snapshot => {
+      if (!snapshot.empty) {
+        const mapById = new Map();
+        DEFAULT_BARBERS.forEach(b => mapById.set(b.id, { ...b }));
+        snapshot.forEach(doc => {
+          const data = doc.data();
+          const id = doc.id || (data.name ? data.name.toLowerCase() : "");
+          if (mapById.has(id)) {
+            mapById.set(id, {
+              ...mapById.get(id),
+              active: data.active !== false
+            });
+          }
+        });
+        barbersDB = Array.from(mapById.values());
+      } else {
+        barbersDB = DEFAULT_BARBERS.map(b => ({ ...b }));
+      }
+
+      if (draftBooking.barber) {
+        const selectedBarberObj = barbersDB.find(b => b.name === draftBooking.barber);
+        if (selectedBarberObj && selectedBarberObj.active === false) {
+          draftBooking.barber = null;
+          draftBooking.time = null;
+          updateSelectionPreview();
+        }
+      }
+
+      if (document.getElementById("booking-view").classList.contains("active")) {
+        renderBarbers();
+        renderTimeSlots();
+      }
+      if (isAdminUser(user)) {
+        renderAdminBarbersAvailability();
+      }
+    },
+    err => console.error("Error escuchando barberos:", err)
+  );
+
+  unsubscribeBookings = db.collection("bookings").onSnapshot(
+    snapshot => {
+     bookingsDB = snapshot.docs.map(doc => ({
+  ...doc.data(),
+  docId: doc.id,
+  id: doc.id
+}));
+
+      bookingsDB.sort((a, b) => {
+        const da = `${a.date || ""} ${a.time || ""}`;
+        const dbStr = `${b.date || ""} ${b.time || ""}`;
+        return da.localeCompare(dbStr);
+      });
+
+      updateClientBadgeCount();
+
+      if (isAdminUser(user)) {
+        renderAdminBookings();
+      } else {
+        renderClientBookings();
+        if (document.getElementById("booking-view").classList.contains("active")) {
+          renderTimeSlots();
+        }
+      }
+    },
+    err => console.error("Error escuchando turnos:", err)
+  );
+}
+
+function stopRealtimeListeners() {
+  if (unsubscribeBookings) {
+    unsubscribeBookings();
+    unsubscribeBookings = null;
+  }
+  if (unsubscribeServices) {
+    unsubscribeServices();
+    unsubscribeServices = null;
+  }
+  if (unsubscribeBarbers) {
+    unsubscribeBarbers();
+    unsubscribeBarbers = null;
+  }
+}
+
+// Auth UI y eventos
+function setupAuthUI() {
+  const tabLogin = document.getElementById("tab-login");
+  const tabRegister = document.getElementById("tab-register");
+  const loginForm = document.getElementById("login-form");
+  const registerForm = document.getElementById("register-form");
+
+  tabLogin.addEventListener("click", () => {
+    tabLogin.classList.add("active");
+    tabRegister.classList.remove("active");
+    tabLogin.setAttribute("aria-selected", "true");
+    tabRegister.setAttribute("aria-selected", "false");
+    loginForm.classList.add("active");
+    registerForm.classList.remove("active");
+  });
+
+  tabRegister.addEventListener("click", () => {
+    tabRegister.classList.add("active");
+    tabLogin.classList.remove("active");
+    tabRegister.setAttribute("aria-selected", "true");
+    tabLogin.setAttribute("aria-selected", "false");
+    registerForm.classList.add("active");
+    loginForm.classList.remove("active");
+  });
+
+  loginForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    const email = document.getElementById("login-email").value.trim().toLowerCase();
+    const password = document.getElementById("login-password").value;
+
+    if (!email || !password) {
+      showToast("Completá tu correo y contraseña.");
+      return;
     }
-    authInitialized = true;
+
+    try {
+      await auth.signInWithEmailAndPassword(email, password);
+      showToast("Sesión iniciada.");
+    } catch (err) {
+      console.error(err);
+      showToast("Correo o contraseña incorrectos.");
+    }
+  });
+
+  registerForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    const name = document.getElementById("reg-name").value.trim();
+    const phone = document.getElementById("reg-phone").value.trim();
+    const email = document.getElementById("reg-email").value.trim().toLowerCase();
+    const password = document.getElementById("reg-password").value;
+
+    if (!name || !phone || !email || password.length < 6) {
+      showToast("Completá todos los campos (clave mín. 6 caracteres).");
+      return;
+    }
+
+    try {
+      const cred = await auth.createUserWithEmailAndPassword(email, password);
+      const profileData = {
+        name,
+        phone,
+        email,
+        role: "client",
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+
+      await db.collection("users").doc(cred.user.uid).set(profileData, { merge: true });
+      currentUserProfile = profileData;
+      showToast(`¡Bienvenido, ${name}!`);
+    } catch (err) {
+      console.error(err);
+      if (err.code === "auth/email-already-in-use") {
+        showToast("Ese correo ya está registrado. Iniciá sesión.");
+      } else {
+        showToast("No se pudo crear la cuenta. Revisá los datos.");
+      }
+    }
+  });
+
+  const logoutHandler = async () => {
+    try {
+      await auth.signOut();
+      showToast("Sesión cerrada.");
+    } catch (err) {
+      console.error(err);
+      showToast("Error al cerrar sesión.");
+    }
+  };
+
+  document.getElementById("btn-logout-client").addEventListener("click", logoutHandler);
+  document.getElementById("btn-logout-client-2").addEventListener("click", logoutHandler);
+  document.getElementById("btn-logout-admin").addEventListener("click", logoutHandler);
+}
+
+// Precios y servicios
+function renderServicePricesUI() {
+  document.querySelectorAll("[data-price-for]").forEach(el => {
+    const serviceName = el.getAttribute("data-price-for");
+    if (SERVICES[serviceName]) {
+      el.textContent = formatMoney(SERVICES[serviceName].price);
+    }
+  });
+
+  document.querySelectorAll("[data-service-price]").forEach(input => {
+    const serviceName = input.getAttribute("data-service-price");
+    if (SERVICES[serviceName] && document.activeElement !== input) {
+      input.value = SERVICES[serviceName].price;
+    }
+  });
+}
+
+function setupServicesUI() {
+  renderServicePricesUI();
+
+  document.querySelectorAll(".btn-select-service").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const serviceName = btn.getAttribute("data-service");
+      const info = SERVICES[serviceName];
+      if (!info) return;
+
+      draftBooking = {
+        service: serviceName,
+        price: info.price,
+        duration: info.duration,
+        barber: null,
+        date: getTodayISO(),
+        time: null
+      };
+
+      document.getElementById("summary-service-name").textContent = serviceName;
+      document.getElementById("summary-service-duration").textContent = `${info.duration} min`;
+      document.getElementById("summary-service-price").textContent = formatMoney(info.price);
+
+      renderBarbers();
+      renderDaysStrip();
+      renderTimeSlots();
+      updateSelectionPreview();
+      showView("booking-view");
+    });
+  });
+
+  document.getElementById("btn-back-services").addEventListener("click", () => {
+    showView("services-view");
+  });
+
+  document.getElementById("btn-my-bookings").addEventListener("click", () => {
+    renderClientBookings();
+    showView("my-bookings-view");
+  });
+
+  document.getElementById("btn-my-bookings-2").addEventListener("click", () => {
+    renderClientBookings();
+    showView("my-bookings-view");
+  });
+
+  document.getElementById("btn-back-from-my").addEventListener("click", () => {
+    showView(previousView || "services-view");
+  });
+}
+
+// Reserva: barbero, día y horario
+function renderBarbers() {
+  const container = document.getElementById("barbers-list");
+  container.innerHTML = "";
+
+  barbersDB.forEach(barber => {
+    const isAvailable = barber.active !== false;
+    const isSelected = draftBooking.barber === barber.name && isAvailable;
+    const initials = barber.name.slice(0, 2).toUpperCase();
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.disabled = !isAvailable;
+    btn.className = `barber-card${isSelected ? " selected" : ""}${!isAvailable ? " unavailable" : ""}`;
+    btn.innerHTML = `
+      <div class="barber-avatar">${initials}</div>
+      <div>
+        <span class="barber-name">${barber.name}</span>
+        <span class="barber-role">${barber.role}</span>
+        ${!isAvailable ? `<span class="barber-status-pill">No disponible hoy</span>` : ""}
+      </div>
+    `;
+
+    btn.addEventListener("click", () => {
+      if (!isAvailable) {
+        showToast(`${barber.name} no está disponible en este momento.`);
+        return;
+      }
+      draftBooking.barber = barber.name;
+      draftBooking.time = null;
+      renderBarbers();
+      renderTimeSlots();
+      updateSelectionPreview();
+    });
+
+    container.appendChild(btn);
+  });
+}
+
+function renderDaysStrip() {
+  const container = document.getElementById("days-strip");
+  container.innerHTML = "";
+  const days = getUpcomingDays(10);
+
+  days.forEach(day => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `day-pill${draftBooking.date === day.iso ? " selected" : ""}`;
+    btn.innerHTML = `
+      <span class="day-name">${day.dayName}</span>
+      <span class="day-num">${day.dayNum}</span>
+    `;
+
+    btn.addEventListener("click", () => {
+      draftBooking.date = day.iso;
+      draftBooking.time = null;
+      renderDaysStrip();
+      renderTimeSlots();
+      updateSelectionPreview();
+    });
+
+    container.appendChild(btn);
+  });
+}
+
+function renderTimeSlots() {
+  const container = document.getElementById("slots-grid");
+  container.innerHTML = "";
+
+  const selectedBarberObj = barbersDB.find(b => b.name === draftBooking.barber);
+  if (!draftBooking.barber || (selectedBarberObj && selectedBarberObj.active === false)) {
+    container.innerHTML = `<p class="section-desc">Primero elegí un barbero disponible para ver sus horarios.</p>`;
     return;
   }
 
-  const email = (firebaseUser.email || "").toLowerCase();
-  let profile = {
-    uid: firebaseUser.uid,
-    name: firebaseUser.displayName || (email === ADMIN_EMAIL ? "Barbero Admin" : "Cliente"),
-    phone: "",
-    email,
-    role: email === ADMIN_EMAIL ? "admin" : "client"
-  };
-
-  try {
-    const doc = await db.collection("users").doc(firebaseUser.uid).get();
-    if (doc.exists) {
-      const data = doc.data() || {};
-      profile = {
-        ...profile,
-        ...data,
-        uid: firebaseUser.uid,
-        email,
-        role: data.role || (email === ADMIN_EMAIL ? "admin" : "client")
-      };
-    }
-  } catch (error) {
-    console.error("Error al leer perfil de usuario en Firestore:", error);
-  }
-
-  currentUser = profile;
-  authInitialized = true;
-
-  if (currentUser.role === "admin") {
-    initAdminPanel();
-  } else {
-    initClientHome();
-  }
-});
-
-// ================= 2. MENÚ PRINCIPAL (SERVICIOS) =================
-function initClientHome() {
-  if (!currentUser) return;
-  const firstName = (currentUser.name || "Cliente").split(" ")[0];
-  document.getElementById("user-display-name").textContent = firstName;
-  
-  document.querySelectorAll(".service-showcase-card").forEach(c => c.classList.remove("selected"));
-  document.getElementById("btn-next-to-booking").classList.add("hidden");
-  document.getElementById("cut-details").value = "";
-  draftBooking.service = null;
-  draftBooking.price = 0;
-
-  applyServicePricesToUI();
-  showScreen("screen-services");
-}
-
-document.querySelectorAll(".service-showcase-card").forEach(card => {
-  card.addEventListener("click", () => {
-    document.querySelectorAll(".service-showcase-card").forEach(c => c.classList.remove("selected"));
-    card.classList.add("selected");
-
-    const serviceName = card.dataset.service;
-    const livePrice = getServicePriceByName(serviceName) || parseInt(card.dataset.price, 10) || 0;
-
-    draftBooking.service = serviceName;
-    draftBooking.price = livePrice;
-
-    document.getElementById("btn-next-to-booking").classList.remove("hidden");
-  });
-});
-
-document.getElementById("btn-next-to-booking").addEventListener("click", () => {
-  draftBooking.notes = document.getElementById("cut-details").value.trim();
-  const livePrice = getServicePriceByName(draftBooking.service) || draftBooking.price;
-  draftBooking.price = livePrice;
-  draftBooking.time = "";
-  document.getElementById("btn-confirm-booking").disabled = true;
-  
-  document.getElementById("booking-summary-service").textContent = draftBooking.service;
-  document.getElementById("booking-summary-price").textContent = formatARS(livePrice);
-
-  const today = getTodayISO();
-  const dateInput = document.getElementById("booking-date");
-  dateInput.min = today;
-  if (!dateInput.value || dateInput.value < today) dateInput.value = today;
-  draftBooking.date = dateInput.value;
-
-  renderTimeSlots();
-  if (typeof applyBarbersAvailabilityToUI === "function") {
-    applyBarbersAvailabilityToUI();
-  }
-  showScreen("screen-booking");
-});
-
-document.getElementById("btn-go-my-turns").addEventListener("click", () => {
-  renderMyTurns();
-  showScreen("screen-my-turns");
-});
-
-// ================= 3. RESERVA DE TURNOS =================
-document.getElementById("btn-back-to-services").addEventListener("click", () => {
-  showScreen("screen-services");
-});
-
-document.querySelectorAll(".barber-chip").forEach(chip => {
-  chip.addEventListener("click", () => {
-    if (!isBarberAvailable(chip.dataset.barber)) return;
-    document.querySelectorAll(".barber-chip").forEach(c => c.classList.remove("selected"));
-    chip.classList.add("selected");
-    draftBooking.barber = chip.dataset.barber;
-    draftBooking.time = "";
-    document.getElementById("btn-confirm-booking").disabled = true;
-    renderTimeSlots();
-  });
-});
-
-document.getElementById("booking-date").addEventListener("change", (e) => {
-  const today = getTodayISO();
-  if (e.target.value && e.target.value < today) {
-    e.target.value = today;
-  }
-  draftBooking.date = e.target.value;
-  draftBooking.time = "";
-  document.getElementById("btn-confirm-booking").disabled = true;
-  renderTimeSlots();
-});
-
-function renderTimeSlots() {
-  const morningContainer = document.getElementById("morning-slots");
-  const afternoonContainer = document.getElementById("afternoon-slots");
-  if (!morningContainer || !afternoonContainer) return;
-
-  morningContainer.innerHTML = "";
-  afternoonContainer.innerHTML = "";
-
-  const now = new Date();
-  const todayISO = getTodayISO();
-
-  const createSlotButton = (time) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "slot-btn";
-    btn.textContent = time;
-
-    const slotDateTime = getBookingDateTime(draftBooking.date, time);
-    const isPastSlot = slotDateTime ? slotDateTime.getTime() <= now.getTime() : false;
-
+  TIME_SLOTS.forEach(time => {
     const isOccupied = bookingsDB.some(b =>
       isBookingUpcoming(b) &&
+      b.service === draftBooking.service &&
       b.barber === draftBooking.barber &&
       b.date === draftBooking.date &&
       b.time === time
     );
 
-    if (isOccupied || isPastSlot || (draftBooking.date && draftBooking.date < todayISO)) {
-      btn.classList.add("occupied");
-      btn.disabled = true;
-      btn.title = isOccupied ? "Horario ocupado" : "Horario no disponible";
-    } else {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".slot-btn").forEach(b => b.classList.remove("selected"));
-        btn.classList.add("selected");
-        draftBooking.time = time;
-        document.getElementById("btn-confirm-booking").disabled = false;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `slot-btn${draftBooking.time === time ? " selected" : ""}`;
+    btn.textContent = time;
+    btn.disabled = isOccupied;
+
+    btn.addEventListener("click", () => {
+      draftBooking.time = time;
+      renderTimeSlots();
+      updateSelectionPreview();
+    });
+
+    container.appendChild(btn);
+  });
+}
+
+function updateSelectionPreview() {
+  const preview = document.getElementById("selection-preview");
+  const confirmBtn = document.getElementById("btn-confirm-booking");
+
+  if (draftBooking.barber && draftBooking.date && draftBooking.time) {
+    preview.innerHTML = `
+      <strong>${draftBooking.service}</strong> con <strong>${draftBooking.barber}</strong> ·
+      ${formatReadableDate(draftBooking.date)} a las <strong>${draftBooking.time} hs</strong> (${formatMoney(draftBooking.price)})
+    `;
+    confirmBtn.disabled = false;
+  } else {
+    preview.textContent = "Completá barbero, día y horario para confirmar.";
+    confirmBtn.disabled = true;
+  }
+}
+
+function setupBookingConfirm() {
+  const confirmBtn = document.getElementById("btn-confirm-booking");
+
+  confirmBtn.addEventListener("click", async () => {
+    if (!currentUser) {
+      showToast("Iniciá sesión para reservar.");
+      return;
+    }
+
+    const selectedBarberObj = barbersDB.find(b => b.name === draftBooking.barber);
+    if (!selectedBarberObj || selectedBarberObj.active === false) {
+      showToast("Ese barbero no está disponible. Elegí otro.");
+      renderBarbers();
+      return;
+    }
+
+    if (!draftBooking.service || !draftBooking.barber || !draftBooking.date || !draftBooking.time) {
+      showToast("Completá todos los datos del turno.");
+      return;
+    }
+
+    const duplicate = bookingsDB.some(b =>
+      isBookingUpcoming(b) &&
+      b.service === draftBooking.service &&
+      b.barber === draftBooking.barber &&
+      b.date === draftBooking.date &&
+      b.time === draftBooking.time
+    );
+
+    if (duplicate) {
+      showToast("Ese horario para este servicio acaba de ocuparse. Elegí otro.");
+      renderTimeSlots();
+      return;
+    }
+
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = "RESERVANDO...";
+
+    try {
+      const clientName =
+        currentUserProfile?.name ||
+        currentUser.displayName ||
+        (currentUser.email ? currentUser.email.split("@")[0] : "Cliente");
+      const clientPhone = currentUserProfile?.phone || "";
+
+      await db.collection("bookings").add({
+        clientUid: currentUser.uid,
+        clientEmail: currentUser.email || "",
+        clientName,
+        clientPhone,
+        service: draftBooking.service,
+        price: Number(draftBooking.price) || SERVICES[draftBooking.service]?.price || 0,
+        duration: Number(draftBooking.duration) || SERVICES[draftBooking.service]?.duration || 40,
+        barber: draftBooking.barber,
+        date: draftBooking.date,
+        time: draftBooking.time,
+        status: "confirmed",
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+      showToast("¡Turno confirmado!");
+      draftBooking.time = null;
+      renderClientBookings();
+      showView("my-bookings-view");
+    } catch (err) {
+      console.error("Error al guardar turno:", err);
+      showToast("No se pudo confirmar el turno. Intentá de nuevo.");
+    } finally {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = "CONFIRMAR TURNO";
+      updateSelectionPreview();
+    }
+  });
+}
+
+// Mis Turnos (Cliente)
+function updateClientBadgeCount() {
+  const badge = document.getElementById("client-bookings-count");
+  if (!badge || !currentUser) return;
+  const mine = bookingsDB.filter(b => b.clientUid === currentUser.uid && isBookingUpcoming(b));
+  badge.textContent = String(mine.length);
+}
+
+function renderClientBookings() {
+  const list = document.getElementById("client-bookings-list");
+  if (!list || !currentUser) return;
+
+  const mine = bookingsDB.filter(b => b.clientUid === currentUser.uid);
+  updateClientBadgeCount();
+
+  if (mine.length === 0) {
+    list.innerHTML = `
+      <div class="empty-state">
+        Todavía no tenés turnos reservados. Elegí un servicio para sacar el tuyo.
+      </div>
+    `;
+    return;
+  }
+
+  list.innerHTML = "";
+  mine.forEach(booking => {
+    const past = isBookingPast(booking);
+    const gcalUrl = buildGoogleCalendarUrl(booking);
+
+    const card = document.createElement("div");
+    card.className = `booking-item${past ? " is-past" : ""}`;
+    card.innerHTML = `
+      <div class="booking-main">
+        <h4>
+          ${booking.service} con ${booking.barber}
+          ${past ? `<span class="badge-past">Turno ya pasado</span>` : ""}
+        </h4>
+        <div class="booking-meta">
+          <span>📅 ${formatReadableDate(booking.date)}</span>
+          <span>🕒 ${booking.time} hs</span>
+          <span>⏱ ${booking.duration || 40} min</span>
+        </div>
+      </div>
+      <div class="booking-right">
+        <span class="booking-price">${formatMoney(booking.price)}</span>
+        <div class="booking-actions-row">
+          ${!past ? `
+            <a class="btn-reminder" href="${gcalUrl}" target="_blank" rel="noopener noreferrer">
+              + Calendario
+            </a>
+            <button class="btn-danger-soft btn-cancel-booking" type="button" data-id="${booking.id}">
+              Cancelar
+            </button>
+          ` : ""}
+        </div>
+      </div>
+    `;
+
+    const cancelBtn = card.querySelector(".btn-cancel-booking");
+    if (cancelBtn) {
+      cancelBtn.addEventListener("click", async () => {
+        try {
+          await db.collection("bookings").doc(booking.id).delete();
+          showToast("Turno cancelado.");
+        } catch (err) {
+          console.error("Error al cancelar turno:", err);
+          showToast("No se pudo cancelar el turno.");
+        }
       });
     }
-    return btn;
-  };
 
-  MORNING_SLOTS.forEach(t => morningContainer.appendChild(createSlotButton(t)));
-  AFTERNOON_SLOTS.forEach(t => afternoonContainer.appendChild(createSlotButton(t)));
-}
-
-document.getElementById("btn-confirm-booking").addEventListener("click", () => {
-  if (!currentUser) {
-    alert("Tenés que iniciar sesión para reservar un turno.");
-    showScreen("screen-auth");
-    return;
-  }
-
-  const livePrice = getServicePriceByName(draftBooking.service) || draftBooking.price;
-
-  const newBooking = {
-    id: Date.now(),
-    clientUid: currentUser.uid || "",
-    clientName: currentUser.name,
-    clientEmail: currentUser.email,
-    clientPhone: currentUser.phone || "",
-    service: draftBooking.service,
-    price: livePrice,
-    notes: draftBooking.notes || "Sin especificaciones extra",
-    barber: draftBooking.barber,
-    date: draftBooking.date,
-    time: draftBooking.time
-  };
-
-  db.collection("bookings").add(newBooking)
-    .then(() => {
-      showScreen("screen-my-turns");
-    })
-    .catch((error) => {
-      console.error("Error al guardar el turno:", error);
-      alert("No se pudo guardar el turno. Revisá tu conexión.");
-    });
-});
-
-// ================= 4. MIS TURNOS =================
-document.getElementById("btn-back-home").addEventListener("click", initClientHome);
-
-function renderMyTurns() {
-  const container = document.getElementById("active-booking-container");
-  if (!container || !currentUser) return;
-
-  const myBookings = bookingsDB.filter(
-    b => b.clientEmail === currentUser.email || (currentUser.uid && b.clientUid === currentUser.uid)
-  );
-
-  if (myBookings.length === 0) {
-    container.innerHTML = `
-      <div class="card-glass" style="text-align:center; padding: 30px 20px;">
-        <i class="ri-calendar-close-line" style="font-size: 38px; color: var(--text-muted);"></i>
-        <p style="margin-top:10px; color: var(--text-muted); font-size:14px;">No tenés ningún turno reservado todavía.</p>
-        <button onclick="initClientHome()" class="btn-gold mt-16">SACAR UN TURNO</button>
-      </div>
-    `;
-    return;
-  }
-
-  // Vigentes primero y luego los ya pasados (más recientes arriba)
-  myBookings.sort((a, b) => {
-    const aUp = isBookingUpcoming(a) ? 0 : 1;
-    const bUp = isBookingUpcoming(b) ? 0 : 1;
-    if (aUp !== bUp) return aUp - bUp;
-    return `${b.date || ""} ${b.time || ""}`.localeCompare(`${a.date || ""} ${a.time || ""}`);
+    list.appendChild(card);
   });
-
-  container.innerHTML = myBookings.map(b => {
-    const upcoming = isBookingUpcoming(b);
-
-    if (!upcoming) {
-      return `
-        <div class="turn-card turn-card-past">
-          <span class="turn-badge turn-badge-past"><i class="ri-check-double-line"></i> TURNO YA PASADO</span>
-          <h3>${b.service} — ${formatARS(b.price || 0)}</h3>
-          <p class="turn-detail"><i class="ri-user-star-line"></i> Barbero: <strong>${b.barber}</strong></p>
-          <p class="turn-detail"><i class="ri-calendar-line"></i> Fecha: <strong>${formatReadableDate(b.date)}</strong> a las <strong>${b.time} hs</strong></p>
-          <div class="turn-note"><strong>Detalle:</strong> ${b.notes}</div>
-          <div class="turn-past-banner">
-            <i class="ri-sparkling-2-fill"></i> Este turno ya cumplió su horario. ¡Gracias por pasar por BLADE & GOLD!
-          </div>
-        </div>
-      `;
-    }
-
-    const gcalUrl = buildGoogleCalendarUrl(b);
-    return `
-      <div class="turn-card">
-        <span class="turn-badge"><i class="ri-checkbox-circle-fill"></i> TURNO CONFIRMADO</span>
-        <h3>${b.service} — ${formatARS(b.price || 0)}</h3>
-        <p class="turn-detail"><i class="ri-user-star-line"></i> Barbero: <strong>${b.barber}</strong></p>
-        <p class="turn-detail"><i class="ri-calendar-line"></i> Fecha: <strong>${formatReadableDate(b.date)}</strong> a las <strong>${b.time} hs</strong></p>
-        <div class="turn-note"><strong>Detalle:</strong> ${b.notes}</div>
-
-        <div class="reminder-box-client">
-          <p class="reminder-box-title"><i class="ri-alarm-line"></i> Guardar turno y activar alertas (24h y 2h antes)</p>
-          <div class="reminder-btns-row">
-            <a href="${gcalUrl}" target="_blank" class="btn-gcal">
-              <i class="ri-google-fill"></i> Google Calendar
-            </a>
-            <button type="button" class="btn-ics" onclick="downloadBookingICS(${b.id})">
-              <i class="ri-calendar-event-fill"></i> Alerta 24h y 2h (.ics)
-            </button>
-          </div>
-          <small class="reminder-hint">Al descargar el archivo .ics, abrilo y tocá <b>Guardar / Agregar</b> en tu calendario.</small>
-        </div>
-
-        <button class="btn-cancel" onclick="cancelClientBooking(${b.id})">
-          <i class="ri-close-circle-line"></i> CANCELAR TURNO CON TIEMPO
-        </button>
-      </div>
-    `;
-  }).join("");
 }
 
-db.collection("bookings").onSnapshot((snapshot) => {
-  bookingsDB = snapshot.docs.map((doc) => ({
-    firestoreId: doc.id,
-    ...doc.data()
-  }));
-
-  if (typeof renderTimeSlots === "function") {
-    renderTimeSlots();
-  }
-  if (typeof renderMyTurns === "function" && currentUser) {
-    renderMyTurns();
-  }
-  if (typeof renderAdminBookings === "function") {
-    renderAdminBookings();
-  }
-  if (typeof renderAdminHistory === "function") {
-    renderAdminHistory();
-  }
-});
-
-window.cancelClientBooking = function(id) {
-  if (confirm("¿Seguro que querés cancelar tu turno? El horario volverá a quedar libre para otro cliente.")) {
-    const target = bookingsDB.find(b => b.id === id);
-    if (target && target.firestoreId) {
-      db.collection("bookings").doc(target.firestoreId).delete()
-        .catch((error) => {
-          console.error("Error al cancelar el turno:", error);
-          alert("No se pudo cancelar el turno en la nube.");
-        });
-    } else {
-      bookingsDB = bookingsDB.filter(b => b.id !== id);
-      if (typeof renderMyTurns === "function") renderMyTurns();
-    }
-  }
-};
-
-// ================= 5. PANEL ADMINISTRADOR (BARBERO) =================
-function initAdminPanel() {
-  applyServicePricesToUI();
-  renderAdminBookings();
-  renderAdminHistory();
-  showScreen("screen-admin");
-}
-
-document.getElementById("admin-filter-barber").addEventListener("change", renderAdminBookings);
-document.getElementById("admin-filter-day").addEventListener("change", renderAdminBookings);
-
-const historyDaySelect = document.getElementById("history-filter-day");
-if (historyDaySelect) {
-  historyDaySelect.addEventListener("change", renderAdminHistory);
-}
-
-function renderAdminBookings() {
-  const daySelect = document.getElementById("admin-filter-day");
-  const barberFilter = document.getElementById("admin-filter-barber").value;
-  const listContainer = document.getElementById("admin-bookings-list");
-
-  if (!daySelect || !listContainer) return;
-
-  const selectedDay = daySelect.value;
-
-  const filtered = bookingsDB.filter(b => {
-    if (!isBookingUpcoming(b)) return false;
-    const matchesBarber = barberFilter === "ALL" || b.barber === barberFilter;
-    const bookingDay = getWeekdayFromISO(b.date);
-    const matchesDay = selectedDay === "ALL" || String(bookingDay) === selectedDay;
-
-    return matchesBarber && matchesDay;
-  });
-
-  filtered.sort((a, b) => `${a.date || ""} ${a.time || ""}`.localeCompare(`${b.date || ""} ${b.time || ""}`));
-
-  document.getElementById("stat-total-turns").textContent = filtered.length;
-  const totalMoney = filtered.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
-  document.getElementById("stat-total-money").textContent = formatARS(totalMoney);
-
-  if (filtered.length === 0) {
-    const dayLabel = selectedDay === "ALL" ? "" : ` los ${WEEKDAY_NAMES[Number(selectedDay)]}s`;
-    listContainer.innerHTML = `<p style="text-align:center; color:var(--text-muted); margin-top:20px;">No hay turnos vigentes${dayLabel}.</p>`;
-    return;
-  }
-
-  listContainer.innerHTML = filtered.map(b => {
-    const dayNum = getWeekdayFromISO(b.date);
-    const dayText = dayNum !== null ? `${WEEKDAY_NAMES[dayNum]} ` : "";
-    const phone = normalizePhoneAR(b.clientPhone);
-
-    return `
-      <div class="admin-item">
-        <div class="admin-item-header">
-          <span class="admin-time">${dayText}${b.date} • ${b.time} hs</span>
-          <strong style="color:var(--text-main);">${formatARS(b.price || 0)}</strong>
-        </div>
-        <p style="font-size:15px; font-weight:700;">${b.clientName}</p>
-        <p style="font-size:12px; color:var(--text-muted);">${b.service} • Con <b>${b.barber}</b></p>
-        <p style="font-size:12px; color:#ccc; margin-top:4px;"><i>"${b.notes}"</i></p>
-        
-        <div class="admin-actions">
-          <a href="https://wa.me/${phone}?text=${encodeURIComponent(`Hola ${b.clientName}, te escribimos desde BLADE & GOLD por tu turno de ${b.service} el ${formatReadableDate(b.date)} a las ${b.time} hs.`)}" 
-             target="_blank" class="btn-small-wa">
-            <i class="ri-whatsapp-line"></i> WhatsApp (${b.clientPhone || "Sin tel"})
-          </a>
-          <button class="btn-small-del" onclick="adminDeleteBooking(${b.id})" title="Cancelar o Finalizar">
-            <i class="ri-delete-bin-line"></i>
-          </button>
-        </div>
-      </div>
-    `;
-  }).join("");
-}
-
-function renderAdminHistory() {
-  const listContainer = document.getElementById("admin-history-list");
-  const badgeEl = document.getElementById("history-count-badge");
-  const daySelect = document.getElementById("history-filter-day");
-  if (!listContainer || !daySelect) return;
-
-  const selectedDay = daySelect.value;
-
-  // Solo turnos cuyo horario ya terminó (de lunes a sábado)
-  const pastBookings = bookingsDB.filter(b => {
-    if (isBookingUpcoming(b)) return false;
-    const dayNum = getWeekdayFromISO(b.date);
-    if (dayNum === null || dayNum < 1 || dayNum > 6) return false;
-    return selectedDay === "ALL" || String(dayNum) === selectedDay;
-  });
-
-  // Más recientes arriba
-  pastBookings.sort((a, b) => `${b.date || ""} ${b.time || ""}`.localeCompare(`${a.date || ""} ${a.time || ""}`));
-
-  const totalPastAllDays = bookingsDB.filter(b => {
-    if (isBookingUpcoming(b)) return false;
-    const dayNum = getWeekdayFromISO(b.date);
-    return dayNum !== null && dayNum >= 1 && dayNum <= 6;
-  }).length;
-
-  if (badgeEl) {
-    badgeEl.textContent = String(totalPastAllDays);
-  }
-
-  if (pastBookings.length === 0) {
-    const dayLabel = selectedDay === "ALL" ? "" : ` los ${WEEKDAY_NAMES[Number(selectedDay)]}s`;
-    listContainer.innerHTML = `<p style="text-align:center; color:var(--text-muted); font-size:13px; padding:12px 0;">No hay turnos pasados registrados${dayLabel}.</p>`;
-    return;
-  }
-
-  listContainer.innerHTML = pastBookings.map(b => {
-    const phone = normalizePhoneAR(b.clientPhone);
-    const phoneDisplay = b.clientPhone || "Sin teléfono";
-    const waLink = phone
-      ? `<a href="https://wa.me/${phone}?text=${encodeURIComponent(`Hola ${b.clientName}, te escribimos desde BLADE & GOLD respecto a tu turno del ${formatReadableDate(b.date)} a las ${b.time} hs.`)}" target="_blank" class="btn-small-wa"><i class="ri-whatsapp-line"></i> ${phoneDisplay}</a>`
-      : `<span style="font-size:12px; color:var(--text-muted);">${phoneDisplay}</span>`;
-
-    return `
-      <div class="admin-item history-item">
-        <div class="admin-item-header">
-          <span class="admin-time">${formatReadableDate(b.date)} • ${b.time} hs</span>
-          <strong style="color:var(--text-main);">${formatARS(b.price || 0)}</strong>
-        </div>
-        <p style="font-size:14px; font-weight:700;">${b.clientName}</p>
-        <p style="font-size:12px; color:var(--text-muted);">${b.service} • Con <b>${b.barber}</b></p>
-        <p style="font-size:12px; color:#b8b8c2; margin-top:4px;"><i class="ri-phone-line"></i> Tel: <strong>${phoneDisplay}</strong></p>
-        <div class="admin-actions">
-          ${waLink}
-          <button class="btn-small-del" onclick="adminDeleteBooking(${b.id})" title="Borrar registro">
-            <i class="ri-delete-bin-line"></i>
-          </button>
-        </div>
-      </div>
-    `;
-  }).join("");
-}
-
-window.adminDeleteBooking = function(id) {
-  if (confirm("¿Eliminar este turno de la agenda?")) {
-    const target = bookingsDB.find(b => b.id === id);
-    if (target && target.firestoreId) {
-      db.collection("bookings").doc(target.firestoreId).delete()
-        .catch((error) => {
-          console.error("Error al eliminar el turno:", error);
-          alert("No se pudo eliminar el turno en la nube.");
-        });
-    } else {
-      bookingsDB = bookingsDB.filter(b => b.id !== id);
-      if (typeof renderAdminBookings === "function") renderAdminBookings();
-      if (typeof renderAdminHistory === "function") renderAdminHistory();
-    }
-  }
-};
-
-// ================= DISPONIBILIDAD DE BARBEROS (FIRESTORE) =================
-const BARBERS_CONFIG = [
-  { id: "mateo", name: "Mateo (Master)", shortName: "Mateo", initial: "M" },
-  { id: "lucas", name: "Lucas (Fade Pro)", shortName: "Lucas", initial: "L" },
-  { id: "thiago", name: "Thiago (Barba)", shortName: "Thiago", initial: "T" }
-];
-
-let barbersAvailability = {
-  mateo: true,
-  lucas: true,
-  thiago: true
-};
-
-function getBarberIdByName(name) {
-  const found = BARBERS_CONFIG.find(b => b.name === name);
-  return found ? found.id : null;
-}
-
-function isBarberAvailable(name) {
-  const id = getBarberIdByName(name);
-  if (!id) return true;
-  return barbersAvailability[id] !== false;
-}
-
-function applyBarbersAvailabilityToUI() {
-  const chips = document.querySelectorAll("#barbers-list .barber-chip");
-  let firstAvailableBarber = null;
-
-  chips.forEach(chip => {
-    const barberName = chip.dataset.barber;
-    const available = isBarberAvailable(barberName);
-    let badge = chip.querySelector(".barber-status-tag");
-
-    if (!badge) {
-      badge = document.createElement("small");
-      badge.className = "barber-status-tag";
-      chip.appendChild(badge);
-    }
-
-    if (available) {
-      chip.classList.remove("unavailable");
-      badge.classList.remove("unavailable");
-      badge.classList.add("available");
-      badge.textContent = "Disponible";
-      if (!firstAvailableBarber) firstAvailableBarber = barberName;
-    } else {
-      chip.classList.remove("selected");
-      chip.classList.add("unavailable");
-      badge.classList.remove("available");
-      badge.classList.add("unavailable");
-      badge.textContent = "No disponible";
-    }
-  });
-
-  if (!isBarberAvailable(draftBooking.barber)) {
-    draftBooking.barber = firstAvailableBarber || "";
-    draftBooking.time = "";
-    const confirmBtn = document.getElementById("btn-confirm-booking");
-    if (confirmBtn) confirmBtn.disabled = true;
-
-    chips.forEach(chip => {
-      chip.classList.toggle("selected", chip.dataset.barber === draftBooking.barber);
-    });
-  }
-
-  if (typeof renderTimeSlots === "function") {
-    renderTimeSlots();
-  }
-  if (typeof renderAdminBarbersAvailability === "function") {
-    renderAdminBarbersAvailability();
-  }
-}
-
+// Panel Administrador
 function renderAdminBarbersAvailability() {
   const container = document.getElementById("admin-barbers-availability");
   if (!container) return;
+  container.innerHTML = "";
 
-  container.innerHTML = BARBERS_CONFIG.map(b => {
-    const available = barbersAvailability[b.id] !== false;
-    return `
-      <div class="admin-item availability-card">
-        <div>
-          <p style="font-size:14px; font-weight:700;">${b.name}</p>
-          <small class="availability-status-text ${available ? "available" : "unavailable"}">
-            ${available ? "Disponible hoy" : "Barbero no disponible"}
-          </small>
-        </div>
-        <button
-          type="button"
-          onclick="toggleBarberAvailability('${b.id}')"
-          class="btn-availability ${available ? "to-unavailable" : "to-available"}">
-          ${available ? "Marcar no disponible" : "Marcar disponible"}
-        </button>
+  barbersDB.forEach(barber => {
+    const isActive = barber.active !== false;
+    const card = document.createElement("div");
+    card.className = "barber-toggle-card";
+    card.innerHTML = `
+      <div class="barber-toggle-info">
+        <strong>${barber.name}</strong>
+        <span>${isActive ? "Disponible para turnos" : "Pausado / No disponible"}</span>
       </div>
+      <button
+        type="button"
+        class="btn-toggle-status ${isActive ? "active" : "inactive"}"
+      >
+        ${isActive ? "Disponible" : "No disponible"}
+      </button>
     `;
-  }).join("");
+
+    const toggleBtn = card.querySelector(".btn-toggle-status");
+    toggleBtn.addEventListener("click", async () => {
+      const nextActive = !isActive;
+      try {
+        await db.collection("barbers").doc(barber.id).set(
+          {
+            id: barber.id,
+            name: barber.name,
+            role: barber.role,
+            active: nextActive,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          },
+          { merge: true }
+        );
+        showToast(
+          nextActive
+            ? `${barber.name} marcado como disponible.`
+            : `${barber.name} marcado como no disponible.`
+        );
+      } catch (err) {
+        console.error("Error al actualizar disponibilidad:", err);
+        showToast("No se pudo actualizar la disponibilidad.");
+      }
+    });
+
+    container.appendChild(card);
+  });
+}
+function getValidBookingDocId(booking) {
+  if (!booking || typeof booking !== "object") return "";
+  const rawId =
+    booking.docId ||
+    booking._docId ||
+    booking.firestoreId ||
+    booking.documentId ||
+    booking.id ||
+    "";
+  if (typeof rawId !== "string" && typeof rawId !== "number") return "";
+  const cleanId = String(rawId).trim();
+  if (!cleanId || cleanId.includes("/")) return "";
+  return cleanId;
 }
 
-window.toggleBarberAvailability = function(barberId) {
-  const currentState = barbersAvailability[barberId] !== false;
-  const nextState = !currentState;
+function createAdminBookingCard(booking, options = {}) {
+  const { allowDelete = true, showPastBadge = true } = options;
+  const past = isBookingPast(booking);
+  const safeId = getValidBookingDocId(booking);
 
-  db.collection("barbers").doc(barberId).set({
-    available: nextState
-  }, { merge: true }).catch((error) => {
-    console.error("Error al actualizar disponibilidad del barbero:", error);
-    alert("No se pudo actualizar la disponibilidad en Firestore.");
+  const card = document.createElement("div");
+  card.className = `booking-item${past && showPastBadge ? " is-past" : ""}`;
+  card.innerHTML = `
+    <div class="booking-main">
+      <h4>
+        ${booking.clientName || "Cliente"} — ${booking.service}
+        ${past && showPastBadge ? `<span class="badge-past">Turno ya pasado</span>` : ""}
+      </h4>
+      <div class="booking-meta">
+        <span>✂️ Barbero: <strong>${booking.barber}</strong></span>
+        <span>📅 ${formatReadableDate(booking.date)}</span>
+        <span>🕒 ${booking.time} hs</span>
+        ${booking.clientPhone ? `<span>📱 ${booking.clientPhone}</span>` : ""}
+      </div>
+    </div>
+    <div class="booking-right">
+      <span class="booking-price">${formatMoney(booking.price)}</span>
+      <div class="booking-actions-row">
+        ${allowDelete ? `
+          <button class="btn-danger-soft" type="button" data-id="${safeId}">
+            Eliminar
+          </button>
+        ` : ""}
+      </div>
+    </div>
+  `;
+
+ const delBtn = card.querySelector(".btn-danger-soft");
+  if (delBtn) {
+    delBtn.addEventListener("click", async () => {
+      if (!safeId || !db || typeof db.collection !== "function") {
+        console.error("ID de turno inválido o Firestore no disponible:", booking);
+        showToast("No se pudo eliminar el turno.");
+        return;
+      }
+
+     try {
+        const docRef = db.collection("bookings").doc(safeId);
+        await docRef.delete();
+        const checkSnap = await docRef.get();
+        if (checkSnap.exists) {
+          throw new Error("El documento sigue existiendo en Firestore tras delete().");
+        }
+        bookingsDB = bookingsDB.filter(item => getValidBookingDocId(item) !== safeId);
+        card.remove();
+        updateClientBadgeCount();
+        renderAdminBookings();
+        showToast("Turno eliminado de la agenda.");
+      } catch (err) {
+        console.error("Error al eliminar turno en Firestore:", err);
+        showToast("No se pudo borrar en la base de datos (revisá permisos o consola).");
+        delBtn.disabled = false;
+      }
+    });
+  }
+
+  return card;
+}
+function renderAdminWeekdayTabs() {
+  const tabsContainer = document.getElementById("admin-weekday-tabs");
+  if (!tabsContainer) return;
+  tabsContainer.innerHTML = "";
+
+  WEEKDAYS_MON_TO_SAT.forEach(day => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.role = "tab";
+    btn.setAttribute("aria-selected", String(selectedHistoryWeekday === day.index));
+    btn.className = `weekday-tab${selectedHistoryWeekday === day.index ? " active" : ""}`;
+    btn.textContent = day.label;
+
+    btn.addEventListener("click", () => {
+      selectedHistoryWeekday = day.index;
+      renderAdminWeekdayTabs();
+      renderAdminHistoryForSelectedDay();
+    });
+
+    tabsContainer.appendChild(btn);
   });
-};
+}
 
-db.collection("barbers").onSnapshot((snapshot) => {
-  BARBERS_CONFIG.forEach(b => {
-    barbersAvailability[b.id] = true;
+function renderAdminHistoryForSelectedDay() {
+  const contentContainer = document.getElementById("admin-history-day-content");
+  if (!contentContainer) return;
+
+  const baseList = adminFilter === "ALL"
+    ? bookingsDB
+    : bookingsDB.filter(b => b.barber === adminFilter);
+
+  const dayBookings = baseList.filter(b => getWeekdayIndexFromISO(b.date) === selectedHistoryWeekday);
+  const dayObj = WEEKDAYS_MON_TO_SAT.find(d => d.index === selectedHistoryWeekday);
+  const dayLabel = dayObj ? dayObj.label : "Día";
+
+  contentContainer.innerHTML = "";
+
+  if (dayBookings.length === 0) {
+    contentContainer.innerHTML = `
+      <div class="empty-state">
+        No hay turnos registrados los <strong>${dayLabel}</strong>${adminFilter !== "ALL" ? ` para ${adminFilter}` : ""}.
+      </div>
+    `;
+    return;
+  }
+
+  dayBookings.forEach(booking => {
+    contentContainer.appendChild(
+      createAdminBookingCard(booking, { allowDelete: true, showPastBadge: true })
+    );
+  });
+}
+
+function renderAdminBookings() {
+  const list = document.getElementById("admin-bookings-list");
+  if (!list) return;
+
+  const todayISO = getTodayISO();
+  const totalCount = bookingsDB.length;
+  const todayCount = bookingsDB.filter(b => b.date === todayISO).length;
+  const revenue = bookingsDB.reduce((acc, b) => acc + (Number(b.price) || 0), 0);
+
+  document.getElementById("stat-total").textContent = String(totalCount);
+  document.getElementById("stat-today").textContent = String(todayCount);
+  document.getElementById("stat-revenue").textContent = formatMoney(revenue);
+
+  const filtered = adminFilter === "ALL"
+    ? bookingsDB
+    : bookingsDB.filter(b => b.barber === adminFilter);
+
+  if (filtered.length === 0) {
+    list.innerHTML = `
+      <div class="empty-state">
+        No hay turnos registrados para este filtro.
+      </div>
+    `;
+  } else {
+    list.innerHTML = "";
+    filtered.forEach(booking => {
+      list.appendChild(
+        createAdminBookingCard(booking, { allowDelete: true, showPastBadge: true })
+      );
+    });
+  }
+
+  renderAdminWeekdayTabs();
+  renderAdminHistoryForSelectedDay();
+}
+
+function setupAdminUI() {
+  document.querySelectorAll(".filter-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll(".filter-chip").forEach(c => c.classList.remove("active"));
+      chip.classList.add("active");
+      adminFilter = chip.getAttribute("data-filter");
+      renderAdminBookings();
+    });
   });
 
-  snapshot.forEach((doc) => {
-    const data = doc.data();
-    if (typeof data.available === "boolean") {
-      barbersAvailability[doc.id] = data.available;
+  const savePricesBtn = document.getElementById("btn-save-prices");
+  savePricesBtn.addEventListener("click", async () => {
+    const inputs = document.querySelectorAll("[data-service-price]");
+    const updates = [];
+
+    inputs.forEach(input => {
+      const serviceName = input.getAttribute("data-service-price");
+      const numericPrice = Number(input.value);
+      if (serviceName && !Number.isNaN(numericPrice) && numericPrice >= 0) {
+        SERVICES[serviceName].price = numericPrice;
+        const docId = serviceName
+          .toLowerCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "");
+
+        updates.push(
+          db.collection("services").doc(docId).set(
+            {
+              name: serviceName,
+              price: numericPrice,
+              duration: SERVICES[serviceName].duration,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            },
+            { merge: true }
+          )
+        );
+      }
+    });
+
+    try {
+      await Promise.all(updates);
+      renderServicePricesUI();
+      showToast("Precios actualizados en tiempo real.");
+    } catch (err) {
+      console.error("Error guardando precios:", err);
+      showToast("No se pudieron guardar los precios.");
     }
   });
 
-  applyBarbersAvailabilityToUI();
+  const toggleHistoryBtn = document.getElementById("btn-toggle-history");
+  const historyPanel = document.getElementById("admin-history-panel");
+  const historyLabel = document.getElementById("history-toggle-label");
+
+  toggleHistoryBtn.addEventListener("click", () => {
+    isHistoryOpen = !isHistoryOpen;
+    toggleHistoryBtn.setAttribute("aria-expanded", String(isHistoryOpen));
+    historyPanel.hidden = !isHistoryOpen;
+    historyLabel.textContent = isHistoryOpen ? "Ocultar historial" : "Ver historial";
+    if (isHistoryOpen) {
+      renderAdminWeekdayTabs();
+      renderAdminHistoryForSelectedDay();
+    }
+  });
+}
+
+// Observador de estado de autenticación
+auth.onAuthStateChanged(async user => {
+  currentUser = user;
+
+  if (!user) {
+    currentUserProfile = null;
+    bookingsDB = [];
+    stopRealtimeListeners();
+    showView("auth-view");
+    return;
+  }
+
+  try {
+    const userDoc = await db.collection("users").doc(user.uid).get();
+    currentUserProfile = userDoc.exists ? userDoc.data() : { email: user.email };
+  } catch (err) {
+    console.error("Error leyendo perfil de usuario:", err);
+    currentUserProfile = { email: user.email };
+  }
+
+  startRealtimeListeners(user);
+
+  if (isAdminUser(user)) {
+    renderServicePricesUI();
+    renderAdminBarbersAvailability();
+    renderAdminBookings();
+    showView("admin-view");
+  } else {
+    const displayName =
+      currentUserProfile?.name ||
+      user.displayName ||
+      (user.email ? user.email.split("@")[0] : "Cliente");
+    document.getElementById("client-welcome").textContent = `Hola, ${displayName}`;
+    renderServicePricesUI();
+    renderClientBookings();
+    showView("services-view");
+  }
 });
 
-// Refresco automático cada 60 segundos para actualizar turnos vencidos en vivo
-setInterval(() => {
-  if (typeof renderTimeSlots === "function") {
-    renderTimeSlots();
-  }
-  if (typeof renderMyTurns === "function" && currentUser) {
-    renderMyTurns();
-  }
-  if (typeof renderAdminBookings === "function") {
-    renderAdminBookings();
-  }
-  if (typeof renderAdminHistory === "function") {
-    renderAdminHistory();
-  }
-}, 60000);
+// Inicialización
+document.addEventListener("DOMContentLoaded", () => {
+  setupAuthUI();
+  setupServicesUI();
+  setupBookingConfirm();
+  setupAdminUI();
+});
