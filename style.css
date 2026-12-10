@@ -592,7 +592,7 @@ textarea:focus {
   cursor: not-allowed;
 }
 
-/* ================= MIS TURNOS & MAPS ================= */
+/* ================= MIS TURNOS, CALENDARIO & MAPS ================= */
 .turn-card {
   background: linear-gradient(145deg, #1b1b22, #131317);
   border: 1px solid var(--gold);
@@ -636,9 +636,96 @@ textarea:focus {
   color: #ccc;
 }
 
+/* Cartel para turnos ya pasados en "Mis Turnos" */
+.turn-card-past {
+  background: linear-gradient(145deg, #17171c, #111115);
+  border-color: rgba(255, 255, 255, 0.14);
+  opacity: 0.92;
+}
+
+.turn-badge-past {
+  background: rgba(212, 175, 55, 0.14);
+  color: var(--gold);
+}
+
+.turn-past-banner {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px dashed rgba(212, 175, 55, 0.35);
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.turn-past-banner i {
+  color: var(--gold);
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+.reminder-box-client {
+  margin-top: 12px;
+  padding: 12px;
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  border-radius: 12px;
+}
+
+.reminder-box-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold);
+  margin-bottom: 8px;
+}
+
+.reminder-btns-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.btn-gcal,
+.btn-ics {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 8px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn-gcal {
+  background: var(--gold);
+  color: #000;
+  border: none;
+}
+
+.btn-ics {
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.reminder-hint {
+  display: block;
+  margin-top: 7px;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
 .btn-cancel {
   width: 100%;
-  margin-top: 14px;
+  margin-top: 12px;
   padding: 12px;
   background: rgba(255, 77, 77, 0.12);
   border: 1px solid var(--danger);
@@ -743,6 +830,7 @@ textarea:focus {
 .admin-item-header {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   margin-bottom: 6px;
 }
 
@@ -763,12 +851,12 @@ textarea:focus {
   background: rgba(37, 211, 102, 0.15);
   color: var(--whatsapp);
   border: 1px solid var(--whatsapp);
-  padding: 8px;
+  padding: 9px 8px;
   border-radius: 8px;
   text-align: center;
   text-decoration: none;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .btn-small-del {
@@ -779,6 +867,44 @@ textarea:focus {
   border-radius: 8px;
   font-size: 12px;
   cursor: pointer;
+}
+
+/* ================= HISTORIAL COLAPSABLE (ADMIN) ================= */
+.history-details {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+}
+
+.history-summary {
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.history-summary::-webkit-details-marker {
+  display: none;
+}
+
+.history-badge {
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.history-item {
+  border-left-color: #6f6f7d;
+  opacity: 0.92;
 }
 
 .mt-12 { margin-top: 12px; }

@@ -35,7 +35,7 @@
         <button type="submit" class="btn-gold full-width">INGRESAR</button>
         
         <p class="switch-auth">¿No tenés cuenta? <span id="to-register">Registrate acá</span></p>
-        
+      
       </form>
 
       <!-- Formulario Registro -->
@@ -55,7 +55,7 @@
         </div>
         <div class="input-group">
           <i class="ri-lock-2-line"></i>
-          <input type="password" id="reg-pass" placeholder="Creá una contraseña para la app" required>
+          <input type="password" id="reg-pass" placeholder="Creá una contraseña (mín. 6 caracteres)" required>
         </div>
         <button type="submit" class="btn-gold full-width">REGISTRARME E INGRESAR</button>
         <p class="switch-auth">¿Ya tenés cuenta? <span id="to-login">Iniciá sesión</span></p>
@@ -209,7 +209,7 @@
       </button>
     </section>
 
-    <!-- ================= 4. MIS TURNOS + MAPS + WHATSAPP ================= -->
+    <!-- ================= 4. MIS TURNOS + CALENDARIO + MAPS + WHATSAPP ================= -->
     <section id="screen-my-turns" class="screen">
       <header class="top-bar">
         <button id="btn-back-home" class="icon-btn"><i class="ri-home-4-line"></i></button>
@@ -217,7 +217,7 @@
         <div style="width: 38px;"></div>
       </header>
 
-      <!-- Contenedor de reserva activa -->
+      <!-- Contenedor de reservas (vigentes y pasadas con aviso) -->
       <div id="active-booking-container"></div>
 
       <!-- Ubicación Google Maps + Contacto WhatsApp en la parte inferior -->
@@ -255,7 +255,7 @@
       <div class="admin-stats">
         <div class="stat-box">
           <span id="stat-total-turns">0</span>
-          <small>Turnos Activos</small>
+          <small>Turnos Vigentes</small>
         </div>
         <div class="stat-box">
           <span id="stat-total-money">$0</span>
@@ -351,12 +351,37 @@
         </select>
       </div>
 
-      <!-- Lista de todos los turnos -->
+      <!-- Lista de turnos vigentes -->
       <div id="admin-bookings-list" class="admin-list"></div>
+
+      <!-- Historial colapsable de turnos pasados por día de lunes a sábado -->
+      <details id="admin-history-details" class="history-details mt-16">
+        <summary class="history-summary">
+          <span><i class="ri-history-line"></i> Historial / Turnos Pasados</span>
+          <span id="history-count-badge" class="history-badge">0</span>
+        </summary>
+
+        <div class="history-body">
+          <div class="filter-bar mt-12">
+            <select id="history-filter-day" class="date-input">
+              <option value="ALL">Todos los días (Lun a Sáb)</option>
+              <option value="1">Lunes</option>
+              <option value="2">Martes</option>
+              <option value="3">Miércoles</option>
+              <option value="4">Jueves</option>
+              <option value="5">Viernes</option>
+              <option value="6">Sábado</option>
+            </select>
+          </div>
+
+          <div id="admin-history-list" class="admin-list"></div>
+        </div>
+      </details>
     </section>
 
   </div>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script src="app.js"></script>
 </body>
