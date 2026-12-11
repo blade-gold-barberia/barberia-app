@@ -32,8 +32,9 @@ const DEFAULT_BARBERS = [
 ];
 
 const TIME_SLOTS = [
-  "09:00", "09:45", "10:30", "11:15", "12:00",
-  "16:00", "16:45", "17:30", "18:15", "19:00", "19:45"
+  "09:00", "09:30", "10:00", "10:30", "11:00",
+  "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30", "16:00", "16:30", "17:00", "17:30", "18:00", "18:30",
+  "19:00", "19:30", "20:00", "20:30", "21:00", "21:30", "22:00"
 ];
 
 const WEEKDAYS_MON_TO_SAT = [
@@ -58,6 +59,9 @@ let previousView = "services-view";
 let unsubscribeBookings = null;
 let unsubscribeServices = null;
 let unsubscribeBarbers = null;
+
+let calendarViewYear = new Date().getFullYear();
+let calendarViewMonth = new Date().getMonth();
 
 let draftBooking = {
   service: null,
@@ -89,30 +93,6 @@ function getTodayISO() {
   const m = String(now.getMonth() + 1).padStart(2, "0");
   const d = String(now.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
-}
-
-function getUpcomingDays(count = 14, skipSundays = true) {
-  const days = [];
-  const dayNames = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
-  const monthNames = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-  const base = new Date();
-
-  let offset = 0;
-  while (days.length < count && offset < 60) {
-    const d = new Date(base);
-    d.setDate(base.getDate() + offset);
-    offset++;
-
-    if (skipSundays && d.getDay() === 0) continue;
-
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    days.push({
-      iso,
-      dayName: days.length === 0 && offset === 1 ? "Hoy" : dayNames[d.getDay()],
-      dayNum: `${d.getDate()} ${monthNames[d.getMonth()]}`
-    });
-  }
-  return days;
 }
 
 function formatReadableDate(isoDate) {
@@ -148,6 +128,15 @@ function isBookingPast(booking) {
 
 function isBookingUpcoming(booking) {
   return !isBookingPast(booking);
+}
+
+function isSlotTimePassed(isoDate, timeStr) {
+  if (!isoDate || isoDate !== getTodayISO()) return false;
+  const now = new Date();
+  const [hh, mm] = timeStr.split(":").map(Number);
+  const slotMinutes = hh * 60 + mm;
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  return slotMinutes <= nowMinutes;
 }
 
 function buildGoogleCalendarUrl(booking) {
@@ -261,11 +250,11 @@ function startRealtimeListeners(user) {
 
   unsubscribeBookings = db.collection("bookings").onSnapshot(
     snapshot => {
-     bookingsDB = snapshot.docs.map(doc => ({
-  ...doc.data(),
-  docId: doc.id,
-  id: doc.id
-}));
+      bookingsDB = snapshot.docs.map(doc => ({
+        ...doc.data(),
+        docId: doc.id,
+        id: doc.id
+      }));
 
       bookingsDB.sort((a, b) => {
         const da = `${a.date || ""} ${a.time || ""}`;
@@ -423,6 +412,10 @@ function setupServicesUI() {
       const info = SERVICES[serviceName];
       if (!info) return;
 
+      const now = new Date();
+      calendarViewYear = now.getFullYear();
+      calendarViewMonth = now.getMonth();
+
       draftBooking = {
         service: serviceName,
         price: info.price,
@@ -437,7 +430,7 @@ function setupServicesUI() {
       document.getElementById("summary-service-price").textContent = formatMoney(info.price);
 
       renderBarbers();
-      renderDaysStrip();
+      renderCalendar();
       renderTimeSlots();
       updateSelectionPreview();
       showView("booking-view");
@@ -463,7 +456,7 @@ function setupServicesUI() {
   });
 }
 
-// Reserva: barbero, día y horario
+// Reserva: barbero, calendario mensual y horario
 function renderBarbers() {
   const container = document.getElementById("barbers-list");
   container.innerHTML = "";
@@ -502,29 +495,109 @@ function renderBarbers() {
   });
 }
 
-function renderDaysStrip() {
-  const container = document.getElementById("days-strip");
-  container.innerHTML = "";
-  const days = getUpcomingDays(10);
+function renderCalendar() {
+  const container = document.getElementById("calendar-widget");
+  if (!container) return;
 
-  days.forEach(day => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `day-pill${draftBooking.date === day.iso ? " selected" : ""}`;
-    btn.innerHTML = `
-      <span class="day-name">${day.dayName}</span>
-      <span class="day-num">${day.dayNum}</span>
+  const monthNames = [
+    "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+    "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+  ];
+  const weekdayHeaders = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+
+  const now = new Date();
+  const todayZero = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const isCurrentMonth =
+    calendarViewYear === now.getFullYear() &&
+    calendarViewMonth === now.getMonth();
+
+  const firstDayOfMonth = new Date(calendarViewYear, calendarViewMonth, 1);
+  const startOffset = (firstDayOfMonth.getDay() + 6) % 7;
+  const daysInMonth = new Date(calendarViewYear, calendarViewMonth + 1, 0).getDate();
+
+  let html = `
+    <div class="calendar-header">
+      <button
+        type="button"
+        class="calendar-nav-btn"
+        id="cal-prev-month"
+        ${isCurrentMonth ? "disabled" : ""}
+        aria-label="Mes anterior"
+      >&lt;</button>
+      <span class="calendar-month-title">${monthNames[calendarViewMonth]} ${calendarViewYear}</span>
+      <button
+        type="button"
+        class="calendar-nav-btn"
+        id="cal-next-month"
+        aria-label="Mes siguiente"
+      >&gt;</button>
+    </div>
+    <div class="calendar-weekdays">
+      ${weekdayHeaders.map(w => `<span class="calendar-weekday">${w}</span>`).join("")}
+    </div>
+    <div class="calendar-days-grid">
+  `;
+
+  for (let i = 0; i < startOffset; i++) {
+    html += `<div class="calendar-day-cell empty"></div>`;
+  }
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const cellDate = new Date(calendarViewYear, calendarViewMonth, day);
+    const iso = `${calendarViewYear}-${String(calendarViewMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const isPastDay = cellDate < todayZero;
+    const isToday = cellDate.getTime() === todayZero.getTime();
+    const isSelected = draftBooking.date === iso;
+
+    html += `
+      <button
+        type="button"
+        class="calendar-day-cell${isToday ? " today" : ""}${isSelected ? " selected" : ""}"
+        data-iso="${iso}"
+        ${isPastDay ? "disabled" : ""}
+      >
+        <span>${day}</span>
+      </button>
     `;
+  }
 
+  html += `</div>`;
+  container.innerHTML = html;
+
+  const prevBtn = document.getElementById("cal-prev-month");
+  const nextBtn = document.getElementById("cal-next-month");
+
+  if (prevBtn) {
+    prevBtn.addEventListener("click", () => {
+      if (isCurrentMonth) return;
+      calendarViewMonth--;
+      if (calendarViewMonth < 0) {
+        calendarViewMonth = 11;
+        calendarViewYear--;
+      }
+      renderCalendar();
+    });
+  }
+
+  if (nextBtn) {
+    nextBtn.addEventListener("click", () => {
+      calendarViewMonth++;
+      if (calendarViewMonth > 11) {
+        calendarViewMonth = 0;
+        calendarViewYear++;
+      }
+      renderCalendar();
+    });
+  }
+
+  container.querySelectorAll(".calendar-day-cell[data-iso]").forEach(btn => {
     btn.addEventListener("click", () => {
-      draftBooking.date = day.iso;
+      draftBooking.date = btn.getAttribute("data-iso");
       draftBooking.time = null;
-      renderDaysStrip();
+      renderCalendar();
       renderTimeSlots();
       updateSelectionPreview();
     });
-
-    container.appendChild(btn);
   });
 }
 
@@ -539,6 +612,7 @@ function renderTimeSlots() {
   }
 
   TIME_SLOTS.forEach(time => {
+    const passed = isSlotTimePassed(draftBooking.date, time);
     const isOccupied = bookingsDB.some(b =>
       isBookingUpcoming(b) &&
       b.service === draftBooking.service &&
@@ -547,13 +621,23 @@ function renderTimeSlots() {
       b.time === time
     );
 
+    const disabled = passed || isOccupied;
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `slot-btn${draftBooking.time === time ? " selected" : ""}`;
-    btn.textContent = time;
-    btn.disabled = isOccupied;
+    btn.className = `slot-btn${draftBooking.time === time && !disabled ? " selected" : ""}`;
+    btn.disabled = disabled;
+    btn.innerHTML = passed
+      ? `<span>${time}</span><span class="slot-sub">Pasado</span>`
+      : isOccupied
+      ? `<span>${time}</span><span class="slot-sub">Ocupado</span>`
+      : `<span>${time}</span>`;
 
     btn.addEventListener("click", () => {
+      if (isSlotTimePassed(draftBooking.date, time)) {
+        showToast("Ese horario ya pasó. Elegí otro.");
+        renderTimeSlots();
+        return;
+      }
       draftBooking.time = time;
       renderTimeSlots();
       updateSelectionPreview();
@@ -597,6 +681,14 @@ function setupBookingConfirm() {
 
     if (!draftBooking.service || !draftBooking.barber || !draftBooking.date || !draftBooking.time) {
       showToast("Completá todos los datos del turno.");
+      return;
+    }
+
+    if (isSlotTimePassed(draftBooking.date, draftBooking.time)) {
+      showToast("Ese horario ya pasó. Elegí un turno disponible.");
+      draftBooking.time = null;
+      renderTimeSlots();
+      updateSelectionPreview();
       return;
     }
 
@@ -780,6 +872,7 @@ function renderAdminBarbersAvailability() {
     container.appendChild(card);
   });
 }
+
 function getValidBookingDocId(booking) {
   if (!booking || typeof booking !== "object") return "";
   const rawId =
@@ -827,7 +920,7 @@ function createAdminBookingCard(booking, options = {}) {
     </div>
   `;
 
- const delBtn = card.querySelector(".btn-danger-soft");
+  const delBtn = card.querySelector(".btn-danger-soft");
   if (delBtn) {
     delBtn.addEventListener("click", async () => {
       if (!safeId || !db || typeof db.collection !== "function") {
@@ -836,7 +929,7 @@ function createAdminBookingCard(booking, options = {}) {
         return;
       }
 
-     try {
+      try {
         const docRef = db.collection("bookings").doc(safeId);
         await docRef.delete();
         const checkSnap = await docRef.get();
@@ -858,6 +951,7 @@ function createAdminBookingCard(booking, options = {}) {
 
   return card;
 }
+
 function renderAdminWeekdayTabs() {
   const tabsContainer = document.getElementById("admin-weekday-tabs");
   if (!tabsContainer) return;
